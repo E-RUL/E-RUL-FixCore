@@ -1,9 +1,11 @@
-# Changelog
+# 更新记录
 
 ## 2.9.5 — 2026-12-02
 
-- 普通装配线的配方覆盖与自定义配方同步到巨型装配线和大肥鱼装配的加工池及 NEI 页面。工作站沿用加工与研究一起保存的入口。
-- 全能原初装配矩阵重建 NEI 页面时保留已有配方来源。
+- 普通装配线入口可通过「全能原初装配矩阵」「巨型装配线」和「大肥鱼装配」搜索。加工和研究数据仍由「一起保存」提交。
+- 重启后将符合各自转换规则的覆盖和自定义配方同步到 TST 巨型装配线及 123Technology 大肥鱼装配的加工池和 NEI。原初装配矩阵重建页面时保留已有配方来源。
+- 新增 `tools/build-offline.py`，使用本地 GTNH 2.9.2 依赖与 Minecraft、Forge SRG 接口构建 A、B 分支，并输出 SHA-256。
+- GTNH 2.9.2-B 隔离回归覆盖重启读取、原生研究、两套无数据棒配方池查找、矩阵来源和退出恢复。完整多方块出货待实机复测。
 
 ## 2.9.4 — 2026-12-02
 
@@ -22,14 +24,36 @@
 
 ## 2.9.1 — 2026-12-01
 
-- Give the GT recipe editor a dedicated container screen with native NEI bookmarks, item search and item list. Edit item and fluid slots directly using samples from NEI or the player's inventory.
-- Add empty custom machine recipes, edit and delete them, and apply their saved definitions when a local world starts. Preserve existing recipe override files.
+- GT 配方编辑器接入 NEI 的物品搜索、物品栏和收藏夹，可从 NEI 或背包取样填写物品与流体槽。
+- 支持新建、编辑、删除自定义普通机器配方，重启并进入单人世界后应用。已有配方覆盖文件可继续读取。
 
 ## 2.9.0 — 2026-12-01
 
-- Restore the inherited AE2 method entry points expected by Apeiron on AE2 Infinity Cell 1.0.7. This prevents the Mixin failure that stops NEI item filtering in GTNH 2.9.2-B.
-- Add the E-RUL workstation on B. Use `/erul` for the BQ and GT menus. The existing `/erulbq` command still opens BQ directly.
-- Browse and edit ordinary deterministic GT machine recipes in local single-player. Save item and fluid inputs and outputs, duration, and EU/t per instance. Restart the client to apply or restore recipes.
+- 为 AE2 Infinity Cell 1.0.7 恢复 Apeiron 需要的继承方法入口，修复 GTNH 2.9.2-B 上导致 NEI 物品筛选中断的 Mixin 注入失败。
+- B 版新增 `/erul` 综合工作站，内含 BQ 任务和 GT 配方入口。`/erulbq` 可直达 BQ。
+- 单人世界可编辑常规 GT 配方的物品和流体输入、产出、耗时和 EU/t。按实例保存，重启后应用或恢复。
+
+## 2.8.1 — 2026-11-21
+
+- BQ 文本框支持多行回车和长按退格或删除，调整多行光标宽度。
+
+## 2.8.0
+
+- BQ 物品选择统一接入 NEI 搜索。增加「选择图标」入口，支持普通物品条件与可选物品条件双向转换。
+
+## 2.7.0–2.7.2
+
+- BQ 工作台增加章节分类、原生网格、新建章节、拖动和前置连线。修复物品选择器的 Search 输入。
+- 明确保存过的任务名称和简介优先于旧译文。
+
+## 2.6.0–2.6.1
+
+- B 版新增中文 BQ 任务工作台。支持编辑任务基本信息、条件、奖励和前置关系。
+- 改进文本输入与译文切换，支持按 BQ 编码 ID 搜索和复制。
+
+## 2.5.0 — 2026-11-20
+
+- 修复 GT 太空泵队列与 Apeiron 大整数并行参数的同步类型冲突。
 
 ## 2.4.0 — 2026-11-12
 
