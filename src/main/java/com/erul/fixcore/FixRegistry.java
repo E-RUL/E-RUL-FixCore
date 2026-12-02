@@ -10,6 +10,7 @@ import org.apache.logging.log4j.Logger;
 import com.erul.fixcore.module.FissionTooltipModule;
 import com.erul.fixcore.module.GtnlModListModule;
 import com.erul.fixcore.module.GtnrDuplicateMixinModule;
+import com.erul.fixcore.module.InfinityCellModule;
 import com.erul.fixcore.module.Log4jThrowableModule;
 import com.erul.fixcore.module.MessTechMetadataModule;
 import com.erul.fixcore.module.TenkeiSoftMixinModule;
@@ -32,6 +33,7 @@ public final class FixRegistry {
         list.add(new FissionTooltipModule());
         list.add(new com.erul.fixcore.module.PumpQueueParallelModule());
         list.add(new com.erul.fixcore.module.BqWorkbenchModule());
+        list.add(new InfinityCellModule());
         list.add(new Log4jThrowableModule());
         list.add(new MessTechMetadataModule());
         list.add(new GtnrDuplicateMixinModule());

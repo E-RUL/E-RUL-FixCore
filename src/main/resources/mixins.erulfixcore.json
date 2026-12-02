@@ -1,17 +1,21 @@
 {
   "required": false,
+  "plugin": "com.erul.fixcore.mixin.InfinityCellCompatibility",
   "minVersion": "0.8",
   "package": "com.erul.fixcore.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
     "MixinGtnlRecipeChances",
     "MixinMultiblockTooltipBuilder",
-    "MixinPumpQueueParallel"
+    "MixinPumpQueueParallel",
+    "MixinInfinityCellCompatibility"
   ],
   "client": [
     "MixinBqItemSelectionInput",
     "MixinBqQuestTextOverrides",
-    "MixinBqNeiItemSearch"
+    "MixinBqNeiItemSearch",
+    "MixinMegaAssemblyLineProjection",
+    "MixinDeepSeikoAssemblyLineProjection"
   ],
   "injectors": {
     "defaultRequire": 1

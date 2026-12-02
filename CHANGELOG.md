@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.9.5 — 2026-12-02
+
+- 普通装配线的配方覆盖与自定义配方同步到巨型装配线和大肥鱼装配的加工池及 NEI 页面。工作站沿用加工与研究一起保存的入口。
+- 全能原初装配矩阵重建 NEI 页面时保留已有配方来源。
+
+## 2.9.4 — 2026-12-02
+
+- 物品设置可将输入标记为不消耗。普通 GT 配方可单独设置物品消耗和产出概率，支持百分数小数点后两位。
+- 机器配方页的「冲突检查」查找当前配方池中会接受同一组供料的配方，并纳入待生效的覆盖、自定义配方和当前草稿。
+
+## 2.9.3 — 2026-12-01
+
+- 装配线已有配方和自定义配方使用同一份加工与研究草稿。两部分校验通过后一起保存及生效。
+- 支持 GT 扫描仪和 TecTech 研究站。配方产物、原生研究逻辑和 NEI 研究页同步更新。
+
+## 2.9.2 — 2026-12-01
+
+- GT 配方编辑器分别按原料和产物筛选，支持物品、流体名称及注册名。
+- 可修改已有普通装配线配方。普通装配线与全能原初装配矩阵共用一个编辑入口，保存后更新实际配方池、数据棒查找和两边的 NEI 展示。
+
+## 2.9.1 — 2026-12-01
+
+- Give the GT recipe editor a dedicated container screen with native NEI bookmarks, item search and item list. Edit item and fluid slots directly using samples from NEI or the player's inventory.
+- Add empty custom machine recipes, edit and delete them, and apply their saved definitions when a local world starts. Preserve existing recipe override files.
+
+## 2.9.0 — 2026-12-01
+
+- Restore the inherited AE2 method entry points expected by Apeiron on AE2 Infinity Cell 1.0.7. This prevents the Mixin failure that stops NEI item filtering in GTNH 2.9.2-B.
+- Add the E-RUL workstation on B. Use `/erul` for the BQ and GT menus. The existing `/erulbq` command still opens BQ directly.
+- Browse and edit ordinary deterministic GT machine recipes in local single-player. Save item and fluid inputs and outputs, duration, and EU/t per instance. Restart the client to apply or restore recipes.
+
 ## 2.4.0 — 2026-11-12
 
 ### Added (B branch)

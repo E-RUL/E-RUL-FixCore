@@ -1,0 +1,68 @@
+package com.erul.fixcore.mixin;
+
+import com.erul.fixcore.Version;
+import java.util.List;
+import java.util.Set;
+import org.spongepowered.asm.lib.Opcodes;
+import org.spongepowered.asm.lib.Type;
+import org.spongepowered.asm.lib.tree.ClassNode;
+import org.spongepowered.asm.lib.tree.InsnNode;
+import org.spongepowered.asm.lib.tree.MethodInsnNode;
+import org.spongepowered.asm.lib.tree.MethodNode;
+import org.spongepowered.asm.lib.tree.VarInsnNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+/**
+ * Infinity Cell 1.0.7 inherits four methods that Apeiron alpha0.0.8 injects into by name.
+ * Restore the declared entry points before Mixin prepares those injections. Ordinary calls
+ * still go through AE2's inherited implementations and retain their filtering behavior.
+ */
+public final class InfinityCellCompatibility implements IMixinConfigPlugin {
+    static final String TARGET = "cn.dancingsnow.aeinfinitycell.ae.AbstractInfinityInventoryHandler";
+    private static final String PARENT = "appeng/me/storage/CellInventoryHandler";
+    private static final String STACK = "Lappeng/api/storage/data/IAEStack;";
+    private static final String LIST = "Lappeng/api/storage/data/IItemList;";
+    private static final String TRANSFER = "(" + STACK + "Lappeng/api/config/Actionable;"
+        + "Lappeng/api/networking/security/BaseActionSource;)" + STACK;
+
+    @Override public void onLoad(String pkg) {}
+    @Override public String getRefMapperConfig() { return null; }
+    @Override public boolean shouldApplyMixin(String target, String mixin) {
+        return !mixin.endsWith("AssemblyLineProjection") || "B".equals(Version.BRANCH);
+    }
+    @Override public void acceptTargets(Set<String> own, Set<String> other) {}
+    @Override public List<String> getMixins() { return null; }
+    @Override public void postApply(String target, ClassNode node, String mixin, IMixinInfo info) {}
+
+    @Override
+    public void preApply(String target, ClassNode node, String mixin, IMixinInfo info) {
+        if (!TARGET.equals(target) || !PARENT.equals(node.superName)) {
+            return;
+        }
+        declareForwarder(node, "injectItems", TRANSFER);
+        declareForwarder(node, "extractItems", TRANSFER);
+        declareForwarder(node, "getAvailableItems", "(" + LIST + "I)" + LIST);
+        declareForwarder(node, "getAvailableItem", "(" + STACK + "I)" + STACK);
+    }
+
+    private static void declareForwarder(ClassNode node, String name, String descriptor) {
+        for (MethodNode method : node.methods) {
+            if (method.name.equals(name) && method.desc.equals(descriptor)) {
+                return;
+            }
+        }
+        MethodNode method = new MethodNode(Opcodes.ACC_PUBLIC, name, descriptor, null, null);
+        method.instructions.add(new VarInsnNode(Opcodes.ALOAD, 0));
+        int local = 1;
+        for (Type arg : Type.getArgumentTypes(descriptor)) {
+            method.instructions.add(new VarInsnNode(arg.getOpcode(Opcodes.ILOAD), local));
+            local += arg.getSize();
+        }
+        method.instructions.add(new MethodInsnNode(Opcodes.INVOKESPECIAL, PARENT, name, descriptor, false));
+        method.instructions.add(new InsnNode(Opcodes.ARETURN));
+        method.maxStack = local;
+        method.maxLocals = local;
+        node.methods.add(method);
+    }
+}
