@@ -4,19 +4,29 @@ GTNH 2.9.0 私货覆盖包的**唯一补丁入口**。原来散落的三个附�
 
 - modid：`erulfixcore`
 - 当前版本：见 `version.txt`（唯一版本源）
-- 目标环境：GT New Horizons 2.9.0 / MC 1.7.10 / lwjgl3ify / RFM + unimixins
+- 目标环境：GT New Horizons 2.9.x / MC 1.7.10 / lwjgl3ify / RFM + unimixins
 
 ---
 
 ## 当前版本与源码仓库
 
-当前版本 **2.7.2**。包含 A/B 核心修复、Apeiron 太空泵队列兼容，以及 B 专用 BQ 中文任务工作台（`/erulbq`）。具体功能及验证边界见 [工作台说明](BQ工作台使用说明.md)。游戏测试状态以用户反馈为准。
+当前版本 **2.9.5**。B 版在 GTNH 2.9.2 验收，`/erul` 打开综合工作站，`/erulbq` 打开 BQ 任务工作台。普通装配线配方与研究数据一起保存，重启进世界后同步全能原初装配矩阵、巨型装配线和大肥鱼装配。见 [使用说明](BQ工作台使用说明.md) 和 [更新记录](CHANGELOG.md)。
 
 独立源码仓库：<https://github.com/E-RUL/E-RUL-FixCore>（公开）。仅包含本核心源码、构建/安装工具、补丁素材与核心文档，不包含整合包工程、游戏实例、依赖下载件或发行包。目录组织参考 GTNL 的根说明 + `src/` 布局；沿用本项目离线工具链，不引入 Gradle 联网构建。
 
 主项目仓库中的 `_work/00_工程/E-RUL-FixCore` 是唯一工作副本，通过 Git subtree split 发布为独立仓库根目录。修改核心后，从主项目根目录运行 `python _work/40_工具/现役/sync-fixcore-repos.py`，检查模式用 `--check`。脚本不自动提交、不强推，会核验远端核心文件树与主项目完全一致。不要在独立仓库直接改动后覆盖推送；若存在独立提交，需先合并回主项目。
 
-离线构建仍需本地 GTNH 2.9.0、JDK21、7-Zip 和临时 SRG 编译接口。单独克隆本仓库不会自带 Minecraft/Forge 或其他模组依赖。历史 2.4.0 说明如下，不能作为当前安装状态。
+### 以现有 GTNH 实例离线构建
+
+准备 Python 3、JDK 21 或更新版本、已安装的 GTNH 2.9.2 实例、启动器的 `libraries` 目录，以及同版本的 `minecraft-srg.jar` 和 `forge-srg.jar` 编译接口。替换示例路径后运行：
+
+```powershell
+python tools/build-offline.py --branch B --instance "C:\GTNH\GTNH-2.9.2" --libraries "C:\GTNH\libraries" --compile-support "C:\GTNH\compile-srg"
+```
+
+产物和 SHA-256 校验文件位于 `dist/`，也可用 `--output` 指定目录。若 JDK 的 `javac` 未加入 PATH，可传入 `--javac`。SRG 接口和模组依赖仅用于编译。
+
+2.9.5 的 A、B 分支都使用上例中的 GTNH 2.9.2 编译依赖。2.9.0 的 NEI 缺少工作站源码用到的界面接口。本次运行验收覆盖 2.9.2-B。
 
 ## 2.4.0 历史说明
 

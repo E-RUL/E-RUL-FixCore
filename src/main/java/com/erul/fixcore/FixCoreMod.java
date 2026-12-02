@@ -3,8 +3,14 @@ package com.erul.fixcore;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.io.File;
+import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
+import cpw.mods.fml.common.event.FMLServerStartedEvent;
+import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 
 /**
  * Entry point of the E-RUL private pack fix core.
@@ -17,6 +23,7 @@ import cpw.mods.fml.common.event.FMLPreInitializationEvent;
     modid = FixCoreMod.MODID,
     name = FixCoreMod.NAME,
     version = Version.VERSION,
+    dependencies = "after:gregtech;after:MessTech",
     acceptableRemoteVersions = "*")
 public class FixCoreMod {
 
@@ -24,21 +31,39 @@ public class FixCoreMod {
     public static final String NAME = "E-RUL 的私货修复核心 " + Version.BRANCH + " 版";
 
     private static final Logger LOG = LogManager.getLogger(MODID);
+    private File configDirectory;
 
     @Mod.EventHandler
-    public void init(cpw.mods.fml.common.event.FMLInitializationEvent event) {
-        if ("B".equals(Version.BRANCH) && cpw.mods.fml.common.FMLCommonHandler.instance().getSide().isClient()
-            && cpw.mods.fml.common.Loader.isModLoaded("betterquesting")) {
-            try {
-                Class.forName("com.erul.fixcore.editor.EditorClient").getMethod("register").invoke(null);
-            } catch (ReflectiveOperationException e) {
-                throw new IllegalStateException("Cannot register E-RUL BQ editor", e);
-            }
+    public void init(FMLInitializationEvent event) {
+        if (hasWorkbench()) callEditor("register", new Class<?>[] { File.class }, configDirectory);
+    }
+
+    @Mod.EventHandler
+    public void serverStarted(FMLServerStartedEvent event) {
+        if (hasWorkbench()) callEditor("loadRecipes", new Class<?>[0]);
+    }
+
+    @Mod.EventHandler
+    public void serverStopped(FMLServerStoppedEvent event) {
+        if (hasWorkbench()) callEditor("unloadRecipes", new Class<?>[0]);
+    }
+
+    private static boolean hasWorkbench() {
+        return "B".equals(Version.BRANCH) && FMLCommonHandler.instance().getSide().isClient()
+            && Loader.isModLoaded("betterquesting");
+    }
+
+    private static void callEditor(String method, Class<?>[] types, Object... arguments) {
+        try {
+            Class.forName("com.erul.fixcore.editor.EditorClient").getMethod(method, types).invoke(null, arguments);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("Cannot initialize E-RUL workstation", failure);
         }
     }
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        configDirectory = event.getModConfigurationDirectory();
         FixRegistry.report(LOG);
     }
 }
