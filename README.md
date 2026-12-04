@@ -2,13 +2,13 @@
 
 FixCore 为 Minecraft 1.7.10 的 GT New Horizons 私货环境提供模组兼容修复。B 版还提供中文任务与机器配方综合工作站。
 
-当前源码版本为 **2.9.5**，模组 ID 为 `erulfixcore`。A、B 两个分支均使用 GTNH 2.9.2 的依赖完成离线构建，运行回归覆盖 **GTNH 2.9.2-B**。有关各版本改动和操作方式，见 [更新记录](CHANGELOG.md) 和 [综合工作站使用说明](BQ工作台使用说明.md)。
+当前源码版本为 **2.9.15**，模组 ID 为 `erulfixcore`。本版构建和启动回归针对 **GTNH 2.9.2-B**。有关各版本改动和操作方式，见 [更新记录](CHANGELOG.md) 和 [综合工作站使用说明](BQ工作台使用说明.md)。
 
-## 2.9.5 的工作站
+## 工作站
 
 B 版输入 `/erul` 打开综合工作站，输入 `/erulbq` 直达 Better Questing 任务编辑器。
 
-- **GT 机器配方**支持 NEI 和背包取样，按原料、产物分别筛选，编辑已有配方及新建或删除自定义配方。普通 GT 配方支持不消耗的输入、物品消耗与产出概率，以及手动冲突检查。
+- **GT 机器配方**支持 NEI 和背包取样，按原料、产物分别筛选，编辑已有配方及新建或删除自定义配方。普通 GT 配方支持不消耗的输入、物品消耗概率，以及物品和流体产出概率。已设置的机器条件显示在 NEI 自定义配方标记旁。
 - **普通装配线**的加工参数和研究数据一起保存。更新会同步到全能原初装配矩阵，以及巨型装配线和大肥鱼装配中符合各自规则的配方。原初装配矩阵重建 NEI 页面时保留已有配方的模组来源。
 - **BQ 任务工作台**支持编辑任务文字、奖励、完成条件和前置关系，也可使用原生章节网格。提交编辑沿用 Better Questing 的服务端权限。
 
@@ -46,6 +46,7 @@ python tools/build-offline.py --branch B --instance "C:\GTNH\GTNH-2.9.2-B" --lib
 | `pump-queue-parallel` | 兼容 GT 太空泵队列写入 Apeiron 的大整数并行参数 |
 | `apeiron-infinity-cell` | 恢复 Apeiron 在 AE2 Infinity Cell 上需要的方法入口，修复 NEI 物品筛选时的注入失败 |
 | `bq-workbench` | 在 B 版中提供中文任务及机器配方工作站 |
+| `tenkei-soft-mixin` | B 版启动时处理 TenkeiTech 与 Apeiron 的和谐之眼重定向冲突，保留原始 TenkeiTech jar |
 
 启动日志列出各模块的检测结果。`ACTIVE` 表示模块适用，`SKIP` 表示跳过，`MANUAL` 表示需要应用对应的环境补丁。
 
@@ -55,7 +56,7 @@ python tools/build-offline.py --branch B --instance "C:\GTNH\GTNH-2.9.2-B" --lib
 
 - 历史环境脚本 [apply-env-patches.ps1](tools/apply-env-patches.ps1) 处理 log4j 和 MessTech 元数据，内置路径对应旧版工作区。
 - [GTNR 与 CutCorners 兼容补丁](tools/patch-gtnr-dup.ps1) 用于相关 B 实例的重复 Mixin 注入点。
-- [TenkeiTech 配置补丁](tools/patch-mixin-soft.ps1) 与 [AE2 定点补丁](tools/patch-tenkei-ae2.ps1) 对应不同的 Apeiron 注入冲突。AE2 定点补丁用类文件 SHA-256 核对目标版本。
+- 历史 [TenkeiTech 配置补丁](tools/patch-mixin-soft.ps1) 与 [AE2 定点补丁](tools/patch-tenkei-ae2.ps1) 对应不同的 Apeiron 注入冲突。AE2 定点补丁用类文件 SHA-256 核对目标版本。
 
 环境补丁的回滚使用对应脚本保存的原件或版本备份。单独更新核心 jar 只会更新 jar 内的修复。
 

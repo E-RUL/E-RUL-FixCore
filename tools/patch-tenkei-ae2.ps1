@@ -1,6 +1,6 @@
 ﻿# E-RUL FixCore: soften only TenkeiTech's conflicting AE2 pushPattern redirect.
 param(
-    [string]$Instance = 'E:\MC\.minecraft\versions\GTNH-2.9.0-B',
+    [string]$Instance = 'E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B',
     [switch]$WhatIf
 )
 $ErrorActionPreference = 'Stop'

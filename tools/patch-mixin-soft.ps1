@@ -10,7 +10,7 @@
 # Idempotent: records the patched jar hash in build\env\state.txt. Keeps a .orig-backup.
 
 param(
-    [string]$Instance = 'E:\MC\.minecraft\versions\GTNH-2.9.0-B',
+    [string]$Instance = 'E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B',
     [string]$JarPattern = 'tenkeitech-*.jar',
     [string]$ConfigName = 'mixins.tenkeitech.json',
     [string]$Id = 'tenkei-soft-mixin',

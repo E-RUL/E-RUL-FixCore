@@ -37,7 +37,7 @@ final class RecipeConflictCheck {
             if (reports.size() == LIMIT) return;
             if (!eligible(supplied) || replaced.contains(supplied)) continue;
             try (Stream<GTRecipe> matches = map.findRecipeQuery().items(stock(supplied.mInputs))
-                .fluids(supplied.mFluidInputs).voltage(Long.MAX_VALUE).caching(false).findAll()) {
+                .fluids(supplied.mFluidInputs).caching(false).findAll()) {
                 matches.filter(other -> supplied != other && eligible(other) && !replaced.contains(other))
                     .limit(LIMIT - reports.size()).forEach(other -> compare(supplied, other, true, accepts(supplied, other)));
             }

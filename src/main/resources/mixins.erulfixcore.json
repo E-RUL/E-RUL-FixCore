@@ -6,6 +6,13 @@
   "compatibilityLevel": "JAVA_8",
   "mixins": [
     "MixinGtnlRecipeChances",
+    "MixinGtnlUniversalStorageBus",
+    "MixinTooltipTileNbt",
+    "MixinMultiblockTooltipNbt",
+    "MixinMultiblockGuiFluidPreview",
+    "MixinCropBreederMutations",
+    "MixinCropBreederNei",
+    "MixinEyeOfHarmonyConditions",
     "MixinMultiblockTooltipBuilder",
     "MixinPumpQueueParallel",
     "MixinInfinityCellCompatibility"
@@ -14,6 +21,8 @@
     "MixinBqItemSelectionInput",
     "MixinBqQuestTextOverrides",
     "MixinBqNeiItemSearch",
+    "MixinCustomRecipeNei",
+    "MixinEyeOfHarmonyNeiConditions",
     "MixinMegaAssemblyLineProjection",
     "MixinDeepSeikoAssemblyLineProjection"
   ],

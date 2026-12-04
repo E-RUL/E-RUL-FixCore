@@ -9,6 +9,7 @@ import gregtech.api.util.GTRecipe;
 import gregtech.api.util.GTRecipe.RecipeAssemblyLine;
 import cpw.mods.fml.common.registry.GameData;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,9 +29,12 @@ final class RecipeDraft {
     final List<FluidStack> fluidOutputs = new ArrayList<>();
     final Map<Integer, Integer> inputChances = new HashMap<>();
     final Map<Integer, Integer> outputChances = new HashMap<>();
+    final Map<Integer, Integer> fluidOutputChances = new HashMap<>();
+    final Map<RecipeCondition, Integer> conditions = new EnumMap<>(RecipeCondition.class);
     int ticks = 20;
     int eut = 30;
     AssemblyResearch research;
+    CropBreedingOverrides.Breeding breeding;
 
     static boolean supported(RecipeMap<?> map, GTRecipe recipe) {
         return recipe.getClass() == GTRecipe.class && recipe.mEnabled && !recipe.mFakeRecipe
@@ -39,7 +43,7 @@ final class RecipeDraft {
             && validItems(recipe.mInputs) && validItems(recipe.mOutputs)
             && (recipe.mAltFluidInputs == null || recipe.mAltFluidInputs.length == 0)
             && validChances(recipe.mInputChances) && validChances(recipe.mOutputChances)
-            && plainChances(recipe.mFluidInputChances) && plainChances(recipe.mFluidOutputChances)
+            && plainChances(recipe.mFluidInputChances) && validChances(recipe.mFluidOutputChances)
             && noGaps(recipe.mInputs) && noGaps(recipe.mOutputs)
             && noGaps(recipe.mFluidInputs) && noGaps(recipe.mFluidOutputs);
     }
@@ -87,6 +91,16 @@ final class RecipeDraft {
             recipe.mDuration, recipe.mEUt);
         for (int i = 0; i < draft.itemInputs.size(); i++) draft.setChance(false, i, recipe.getInputChance(i));
         for (int i = 0; i < draft.itemOutputs.size(); i++) draft.setChance(true, i, recipe.getOutputChance(i));
+        for (int i = 0; i < draft.fluidOutputs.size(); i++) draft.setFluidOutputChance(i, recipe.getFluidOutputChance(i));
+        return draft;
+    }
+
+    static RecipeDraft preview(RecipeMap<?> map, GTRecipe recipe) {
+        gregtech.api.recipe.NEIRecipeProperties nei = map.getFrontend().getNEIProperties();
+        RecipeDraft draft = fromFields(nei.itemInputsGetter.apply(recipe), nei.itemOutputsGetter.apply(recipe),
+            nei.fluidInputsGetter.apply(recipe), nei.fluidOutputsGetter.apply(recipe), recipe.mDuration, recipe.mEUt);
+        for (int i = 0; i < draft.itemInputs.size(); i++) draft.setChance(false, i, recipe.getInputChance(i));
+        for (int i = 0; i < draft.itemOutputs.size(); i++) draft.setChance(true, i, recipe.getOutputChance(i));
         return draft;
     }
 
@@ -95,20 +109,30 @@ final class RecipeDraft {
     }
 
     void setChance(boolean output, int index, int chance) {
-        Map<Integer, Integer> chances = output ? outputChances : inputChances;
+        setChance(output ? outputChances : inputChances, index, chance);
+    }
+
+    int fluidOutputChance(int index) {
+        return fluidOutputChances.getOrDefault(index, CERTAIN);
+    }
+
+    void setFluidOutputChance(int index, int chance) {
+        setChance(fluidOutputChances, index, chance);
+    }
+
+    private static void setChance(Map<Integer, Integer> chances, int index, int chance) {
         if (chance == CERTAIN) chances.remove(index);
         else chances.put(index, chance);
     }
 
-    private int[] compactChances(boolean output, int size) {
-        if ((output ? outputChances : inputChances).isEmpty()) return null;
+    private static int[] compactChances(List<?> stacks, Map<Integer, Integer> chances, int size) {
+        if (chances.isEmpty()) return null;
         int[] values = new int[size];
-        List<ItemStack> stacks = output ? itemOutputs : itemInputs;
         int next = 0;
         for (int i = 0; i < stacks.size(); i++) {
             if (stacks.get(i) == null) continue;
-            int chance = chance(output, i);
-            if (chance < 0 || chance > CERTAIN) throw new IllegalArgumentException("物品概率必须在 0% 到 100% 之间");
+            int chance = chances.getOrDefault(i, CERTAIN);
+            if (chance < 0 || chance > CERTAIN) throw new IllegalArgumentException("概率必须在 0% 到 100% 之间");
             values[next++] = chance;
         }
         return values;
@@ -181,15 +205,16 @@ final class RecipeDraft {
         updated.setOutputs(outputs);
         updated.setFluidInputs(fluidsIn);
         updated.setFluidOutputs(fluidsOut);
-        updated.setInputChances(compactChances(false, inputs.length));
-        updated.setOutputChances(compactChances(true, outputs.length));
+        updated.setInputChances(compactChances(itemInputs, inputChances, inputs.length));
+        updated.setOutputChances(compactChances(itemOutputs, outputChances, outputs.length));
         updated.mFluidInputChances = null;
-        updated.mFluidOutputChances = null;
+        updated.setFluidOutputChances(compactChances(fluidOutputs, fluidOutputChances, fluidsOut.length));
         updated.setDuration(ticks).setEUt(eut);
         if (original == null) {
+            RecipeCondition.resolve(map, null, conditions).forEach((condition, value) -> condition.apply(updated, value));
             updated.setRecipeCategory(map.getDefaultRecipeCategory());
             for (ItemStack stack : inputs) if (stack.func_77978_p() != null) updated.isNBTSensitive = true;
-            updated.setNeiDesc("E-RUL 自定义配方");
+            updated.setNeiDesc(CustomRecipeNei.LABEL);
         }
         return updated;
     }
@@ -202,9 +227,11 @@ final class RecipeDraft {
         tag.func_74782_a("itemOutputs", writeItems(itemOutputs));
         tag.func_74782_a("fluidInputs", writeFluids(fluidInputs));
         tag.func_74782_a("fluidOutputs", writeFluids(fluidOutputs));
-        if (!inputChances.isEmpty()) tag.func_74783_a("inputChances", compactChances(false, countItems(itemInputs)));
-        if (!outputChances.isEmpty()) tag.func_74783_a("outputChances", compactChances(true, countItems(itemOutputs)));
+        writeChances(tag, "inputChances", itemInputs, inputChances);
+        writeChances(tag, "outputChances", itemOutputs, outputChances);
+        writeChances(tag, "fluidOutputChances", fluidOutputs, fluidOutputChances);
         if (research != null) tag.func_74782_a("research", research.toTag());
+        if (!conditions.isEmpty()) tag.func_74782_a("conditions", RecipeCondition.toTag(conditions));
         return tag;
     }
 
@@ -216,20 +243,24 @@ final class RecipeDraft {
         readItems(data.func_150295_c("itemOutputs", 10), draft.itemOutputs);
         readFluids(data.func_150295_c("fluidInputs", 10), draft.fluidInputs);
         readFluids(data.func_150295_c("fluidOutputs", 10), draft.fluidOutputs);
-        readChances(draft, false, data.func_74759_k("inputChances"), draft.itemInputs.size());
-        readChances(draft, true, data.func_74759_k("outputChances"), draft.itemOutputs.size());
+        readChances(draft.inputChances, data.func_74759_k("inputChances"), draft.itemInputs.size());
+        readChances(draft.outputChances, data.func_74759_k("outputChances"), draft.itemOutputs.size());
+        readChances(draft.fluidOutputChances, data.func_74759_k("fluidOutputChances"), draft.fluidOutputs.size());
         if (data.func_150297_b("research", 10)) draft.research = AssemblyResearch.fromTag(data.func_74775_l("research"));
+        RecipeCondition.readTag(data.func_74775_l("conditions"), draft.conditions);
         return draft;
     }
 
-    private static int countItems(List<ItemStack> items) {
-        return (int) items.stream().filter(Objects::nonNull).count();
+    private static void writeChances(NBTTagCompound tag, String key, List<?> stacks, Map<Integer, Integer> chances) {
+        if (chances.isEmpty()) return;
+        int size = (int) stacks.stream().filter(Objects::nonNull).count();
+        tag.func_74783_a(key, compactChances(stacks, chances, size));
     }
 
-    private static void readChances(RecipeDraft draft, boolean output, int[] chances, int size) {
+    private static void readChances(Map<Integer, Integer> target, int[] chances, int size) {
         for (int i = 0; i < Math.min(chances.length, size); i++) {
             if (chances[i] < 0 || chances[i] > CERTAIN) throw new IllegalArgumentException("配方文件含无效概率");
-            draft.setChance(output, i, chances[i]);
+            setChance(target, i, chances[i]);
         }
     }
 
@@ -267,7 +298,7 @@ final class RecipeDraft {
         return name;
     }
 
-    private static String registeredName(ItemStack stack) {
+    static String registeredName(ItemStack stack) {
         return Item.field_150901_e.func_148750_c(stack.func_77973_b());
     }
 

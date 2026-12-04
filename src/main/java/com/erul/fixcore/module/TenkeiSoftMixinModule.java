@@ -11,10 +11,7 @@ import com.erul.fixcore.Probe;
  * the skip is reported as a critical injection failure and takes tectech (and everything depending on
  * it) down with it.
  *
- * <p>Fix: set {@code injectors.defaultRequire} to 0 in {@code mixins.tenkeitech.json}. The already
- * skipped redirect stays skipped (no behaviour change), the other four handlers of that mixin keep
- * working, and a future conflict degrades to a log line instead of a crash. Applied by
- * {@code tools/patch-mixin-soft.ps1}.
+ * <p>The core transformer makes this one redirect optional in memory before Mixin reads it.
  */
 public class TenkeiSoftMixinModule implements FixModule {
 
@@ -30,7 +27,7 @@ public class TenkeiSoftMixinModule implements FixModule {
 
     @Override
     public FixKind kind() {
-        return FixKind.ENV;
+        return FixKind.JAR;
     }
 
     @Override
@@ -50,6 +47,6 @@ public class TenkeiSoftMixinModule implements FixModule {
 
     @Override
     public String note() {
-        return "tools/patch-mixin-soft.ps1：mixins.tenkeitech.json 的 defaultRequire 1→0（EOH 的 @Redirect 本就被 Apeiron 占用）";
+        return "启动时在内存中将和谐之眼的冲突 @Redirect 设为可选，保留 Apeiron 的输入处理";
     }
 }

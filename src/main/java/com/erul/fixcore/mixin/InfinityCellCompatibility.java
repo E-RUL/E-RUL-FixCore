@@ -3,6 +3,7 @@ package com.erul.fixcore.mixin;
 import com.erul.fixcore.Version;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.launchwrapper.Launch;
 import org.spongepowered.asm.lib.Opcodes;
 import org.spongepowered.asm.lib.Type;
 import org.spongepowered.asm.lib.tree.ClassNode;
@@ -29,7 +30,25 @@ public final class InfinityCellCompatibility implements IMixinConfigPlugin {
     @Override public void onLoad(String pkg) {}
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
-        return !mixin.endsWith("AssemblyLineProjection") || "B".equals(Version.BRANCH);
+        boolean branchB = "B".equals(Version.BRANCH);
+        if (mixin.endsWith(".MixinTooltipTileNbt") || mixin.endsWith(".MixinMultiblockTooltipNbt")
+            || mixin.endsWith(".MixinMultiblockGuiFluidPreview")) {
+            return branchB;
+        }
+        if (mixin.endsWith(".MixinCropBreederMutations") || mixin.endsWith(".MixinCropBreederNei")) {
+            return branchB;
+        }
+        if (GtnlStorageBusCompatibility.TARGET.equals(target)) {
+            return branchB && GtnlStorageBusCompatibility.needsPatch();
+        }
+        if (branchB && (TARGET.equals(target) || mixin.endsWith(".MixinPumpQueueParallel")
+            || mixin.endsWith(".MixinGtnlRecipeChances"))) {
+            return Launch.classLoader.getResource("mixins.apeiron.json") != null;
+        }
+        if (branchB && mixin.endsWith(".MixinMultiblockTooltipBuilder")) {
+            return Launch.classLoader.getResource("com/shenfnx/fissionevolved/MTEFissionReactor.class") != null;
+        }
+        return !mixin.endsWith("AssemblyLineProjection") || branchB;
     }
     @Override public void acceptTargets(Set<String> own, Set<String> other) {}
     @Override public List<String> getMixins() { return null; }

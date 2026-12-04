@@ -1,5 +1,7 @@
 package com.erul.fixcore.editor;
 
+import com.gtnewhorizon.cropsnh.api.ICropMutation;
+import cpw.mods.fml.common.Loader;
 import gregtech.GTMod;
 import gregtech.api.recipe.RecipeMap;
 import gregtech.api.recipe.RecipeMaps;
@@ -11,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.IdentityHashMap;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,11 +22,13 @@ import java.util.Set;
 import java.util.Collections;
 import java.util.UUID;
 import net.minecraft.nbt.CompressedStreamTools;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTSizeTracker;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import tectech.recipe.EyeOfHarmonyRecipe;
 
 /** Stores instance overrides and applies them after the integrated server registers its recipes. */
 public final class RecipeOverrides {
@@ -74,13 +79,18 @@ public final class RecipeOverrides {
             }
         }
         loadEntries(false);
-        if (!applied.isEmpty() || !custom.isEmpty() || assemblyChanged) GTMod.proxy.reloadNEICache();
+        boolean breedingChanged = loadBreeding();
+        boolean eyeChanged = loadEyeConditions();
+        if (!applied.isEmpty() || !custom.isEmpty() || assemblyChanged || breedingChanged || eyeChanged) {
+            GTMod.proxy.reloadNEICache();
+        }
     }
 
     private void loadEntries(boolean assemblyEntries) {
         for (int i = 0; i < entries.func_74745_c(); i++) {
             NBTTagCompound entry = entries.func_150305_b(i);
             String name = entry.func_74779_i("map");
+            if (CropBreedingOverrides.MAP.equals(name) || EyeOfHarmonyConditions.MAP.equals(name)) continue;
             if (RecipeMaps.assemblylineVisualRecipes.unlocalizedName.equals(name) != assemblyEntries) continue;
             try {
                 RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(name);
@@ -112,8 +122,8 @@ public final class RecipeOverrides {
                 NBTTagCompound key = entry.func_74775_l("base");
                 GTRecipe original = findOriginal(map, key);
                 GTRecipe replacement = prepare(map, original, draft);
-                GTRecipe before = update(map, original, replacement);
-                applied.put(original, new AppliedRecipe(map, before, key));
+                Map<RecipeCondition, Integer> conditions = RecipeCondition.resolve(map, original, draft.conditions);
+                applied.put(original, update(map, original, replacement, conditions, key));
                 LOG.info("Applied E-RUL recipe override in {}", name);
             } catch (RuntimeException failure) {
                 skipped++;
@@ -123,7 +133,9 @@ public final class RecipeOverrides {
     }
 
     public synchronized void unload() {
-        if (applied.isEmpty() && custom.isEmpty() && !assemblyLine.hasChanges()) return;
+        boolean breedingChanged = Loader.isModLoaded("cropsnh") && CropBreedingOverrides.loaded();
+        boolean eyeChanged = EyeOfHarmonyConditions.loaded();
+        if (applied.isEmpty() && custom.isEmpty() && !assemblyLine.hasChanges() && !breedingChanged && !eyeChanged) return;
         for (GTRecipe recipe : custom.values()) {
             recipe.getRecipeCategory().recipeMap.getBackend().removeRecipe(recipe);
         }
@@ -131,12 +143,80 @@ public final class RecipeOverrides {
         for (Map.Entry<GTRecipe, AppliedRecipe> entry : applied.entrySet()) {
             AppliedRecipe state = entry.getValue();
             if (state.map.getAllRecipes().contains(entry.getKey())) {
-                update(state.map, entry.getKey(), state.original);
+                update(state.map, entry.getKey(), state.original, state.conditions, state.key);
             }
         }
         applied.clear();
         if (assemblyLine.hasChanges()) assemblyLine.restore();
+        if (breedingChanged) CropBreedingOverrides.apply(Collections.emptyMap());
+        if (eyeChanged) EyeOfHarmonyConditions.apply(Collections.emptyMap());
         GTMod.proxy.reloadNEICache();
+    }
+
+    private boolean loadEyeConditions() {
+        Map<EyeOfHarmonyRecipe, EyeOfHarmonyConditions.Settings> changes = new IdentityHashMap<>();
+        for (int i = 0; i < entries.func_74745_c(); i++) {
+            NBTTagCompound entry = entries.func_150305_b(i);
+            if (!EyeOfHarmonyConditions.MAP.equals(entry.func_74779_i("map"))) continue;
+            try {
+                RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(EyeOfHarmonyConditions.MAP);
+                if (map == null) throw new IllegalArgumentException("找不到鸿蒙之眼配方池");
+                GTRecipe original = EyeOfHarmonyConditions.find(map, entry.func_74775_l("base"));
+                Map<RecipeCondition, Integer> values = new EnumMap<>(RecipeCondition.class);
+                RecipeCondition.readTag(entry.func_74775_l("draft"), values);
+                EyeOfHarmonyConditions.register(changes, original, EyeOfHarmonyConditions.settings(original, values));
+            } catch (RuntimeException failure) {
+                skipped++;
+                LOG.warn("Skipped E-RUL Eye of Harmony conditions {}: {}", i, failure.toString());
+            }
+        }
+        if (changes.isEmpty()) return false;
+        EyeOfHarmonyConditions.apply(changes);
+        return true;
+    }
+
+    synchronized RecipeDraft eyeDraft(RecipeMap<?> map, GTRecipe preview) {
+        RecipeDraft draft = RecipeDraft.preview(map, preview);
+        NBTTagCompound saved = entry(map, EyeOfHarmonyConditions.key(preview));
+        if (saved != null) RecipeCondition.readTag(saved.func_74775_l("draft"), draft.conditions);
+        return draft;
+    }
+
+    synchronized boolean savedEyeConditions(RecipeMap<?> map, GTRecipe preview) {
+        return entry(map, EyeOfHarmonyConditions.key(preview)) != null;
+    }
+
+    synchronized void saveEyeConditions(RecipeMap<?> map, GTRecipe preview, Map<RecipeCondition, Integer> changes)
+        throws IOException {
+        if (!EyeOfHarmonyConditions.supports(map, preview)) throw new IllegalArgumentException("找不到可编辑的鸿蒙之眼配方");
+        if (!changes.isEmpty()) EyeOfHarmonyConditions.settings(preview, changes);
+        writeOverrideTag(map, EyeOfHarmonyConditions.key(preview),
+            changes.isEmpty() ? null : RecipeCondition.toTag(changes));
+    }
+
+    private boolean loadBreeding() {
+        if (!Loader.isModLoaded("cropsnh")) return false;
+        Map<ICropMutation, ICropMutation> changes = new LinkedHashMap<>();
+        for (int i = 0; i < entries.func_74745_c(); i++) {
+            NBTTagCompound entry = entries.func_150305_b(i);
+            if (!CropBreedingOverrides.MAP.equals(entry.func_74779_i("map"))) continue;
+            try {
+                ICropMutation original = CropBreedingOverrides.locate(entry.func_74775_l("base"));
+                changes.put(original, CropBreedingOverrides.replacement(original, entry.func_74775_l("draft")));
+            } catch (RuntimeException failure) {
+                skipped++;
+                LOG.warn("Skipped E-RUL mechanical crop mutation {}: {}", i, failure.toString());
+            }
+        }
+        if (changes.isEmpty()) return false;
+        try {
+            CropBreedingOverrides.apply(changes);
+            return true;
+        } catch (RuntimeException failure) {
+            skipped += changes.size();
+            LOG.error("Could not apply E-RUL mechanical crop mutations", failure);
+            return false;
+        }
     }
 
     synchronized String notice() {
@@ -148,6 +228,48 @@ public final class RecipeOverrides {
     synchronized RecipeDraft draft(RecipeMap<?> map, GTRecipe recipe) {
         NBTTagCompound entry = entry(map, key(recipe));
         return entry == null ? RecipeDraft.fromRecipe(recipe) : RecipeDraft.fromTag(entry.func_74775_l("draft"));
+    }
+
+    synchronized Map<RecipeCondition, Integer> conditions(RecipeMap<?> map, GTRecipe recipe) {
+        Map<RecipeCondition, Integer> values = RecipeCondition.detect(map, recipe);
+        AppliedRecipe state = applied.get(recipe);
+        if (state != null) values.putAll(state.conditions);
+        return values;
+    }
+
+    synchronized ItemStack originalItemInput(GTRecipe recipe, int index) {
+        AppliedRecipe state = applied.get(recipe);
+        ItemStack[] inputs = (state == null ? recipe : state.original).mInputs;
+        return index < inputs.length ? inputs[index] : null;
+    }
+
+    synchronized RecipeDraft breedingDraft(RecipeMap<?> map, GTRecipe preview, ICropMutation mutation) {
+        RecipeDraft draft = CropBreedingOverrides.draft(preview, mutation);
+        NBTTagCompound saved = entry(map, CropBreedingOverrides.key(mutation));
+        if (saved != null) {
+            NBTTagCompound changes = saved.func_74775_l("draft");
+            CropBreedingOverrides.replacement(mutation, changes);
+            CropBreedingOverrides.readChanges(draft, changes);
+        }
+        return draft;
+    }
+
+    synchronized boolean savedBreeding(RecipeMap<?> map, ICropMutation mutation) {
+        return entry(map, CropBreedingOverrides.key(mutation)) != null;
+    }
+
+    synchronized void saveBreeding(RecipeMap<?> map, GTRecipe preview, ICropMutation mutation, RecipeDraft draft)
+        throws IOException {
+        NBTTagCompound key = CropBreedingOverrides.key(mutation);
+        if (CropBreedingOverrides.locate(key) != mutation) throw new IllegalArgumentException("原机械杂交规则已经变化");
+        NBTTagCompound changed = draft == null ? null : CropBreedingOverrides.changes(mutation, draft);
+        if (changed != null) {
+            CropBreedingOverrides.replacement(mutation, changed);
+            if (changed.equals(CropBreedingOverrides.changes(mutation, CropBreedingOverrides.draft(preview, mutation)))) {
+                changed = null;
+            }
+        }
+        writeOverrideTag(map, key, changed);
     }
 
     synchronized RecipeDraft draft(RecipeAssemblyLine recipe) {
@@ -190,16 +312,21 @@ public final class RecipeOverrides {
     }
 
     private void writeOverride(RecipeMap<?> map, NBTTagCompound key, RecipeDraft draft) throws IOException {
+        NBTTagCompound tag = draft == null ? null : draft.toTag();
+        writeOverrideTag(map, key, key.func_74775_l("recipe").equals(tag) ? null : tag);
+    }
+
+    private void writeOverrideTag(RecipeMap<?> map, NBTTagCompound key, NBTTagCompound draft) throws IOException {
         NBTTagList updated = new NBTTagList();
         for (int i = 0; i < entries.func_74745_c(); i++) {
             NBTTagCompound old = entries.func_150305_b(i);
             if (!matches(map, key, old)) updated.func_74742_a(old);
         }
-        if (draft != null && !key.func_74775_l("recipe").equals(draft.toTag())) {
+        if (draft != null) {
             NBTTagCompound next = new NBTTagCompound();
             next.func_74778_a("map", map.unlocalizedName);
             next.func_74782_a("base", key);
-            next.func_74782_a("draft", draft.toTag());
+            next.func_74782_a("draft", draft);
             updated.func_74742_a(next);
         }
         write(updated);
@@ -446,6 +573,7 @@ public final class RecipeOverrides {
     }
 
     private static GTRecipe prepare(RecipeMap<?> map, GTRecipe original, RecipeDraft draft) {
+        RecipeCondition.resolve(map, original, draft.conditions);
         GTRecipe replacement = draft.replacement(map, original);
         if (inputsChanged(original, draft) && map.findRecipeQuery().items(replacement.mInputs).fluids(replacement.mFluidInputs)
             .caching(false).findAll().anyMatch(recipe -> recipe != original)) {
@@ -461,20 +589,25 @@ public final class RecipeOverrides {
             || !before.func_74781_a("fluidInputs").equals(after.func_74781_a("fluidInputs"));
     }
 
-    private static GTRecipe update(RecipeMap<?> map, GTRecipe recipe, GTRecipe fields) {
-        // GTRecipe.copy() drops metadata, category and NEI text. Keep the registered object.
+    private static AppliedRecipe update(RecipeMap<?> map, GTRecipe recipe, GTRecipe fields,
+        Map<RecipeCondition, Integer> conditions, NBTTagCompound key) {
+        // GTRecipe copies drop metadata, category and NEI text. Keep the registered object.
         GTRecipe previous = recipe.copyShallow();
+        Map<RecipeCondition, Integer> previousConditions = new EnumMap<>(RecipeCondition.class);
+        conditions.keySet().forEach(condition -> previousConditions.put(condition, condition.read(recipe)));
         try {
             map.getBackend().removeRecipe(recipe);
             copyFields(fields, recipe);
+            conditions.forEach((condition, value) -> condition.apply(recipe, value));
             register(map, recipe);
         } catch (RuntimeException failure) {
             if (map.getAllRecipes().contains(recipe)) map.getBackend().removeRecipe(recipe);
             copyFields(previous, recipe);
+            previousConditions.forEach((condition, value) -> condition.apply(recipe, value));
             register(map, recipe);
             throw failure;
         }
-        return previous;
+        return new AppliedRecipe(map, previous, key, previousConditions);
     }
 
     private static void copyFields(GTRecipe source, GTRecipe target) {
@@ -500,11 +633,13 @@ public final class RecipeOverrides {
         final RecipeMap<?> map;
         final GTRecipe original;
         final NBTTagCompound key;
+        final Map<RecipeCondition, Integer> conditions;
 
-        AppliedRecipe(RecipeMap<?> map, GTRecipe original, NBTTagCompound key) {
+        AppliedRecipe(RecipeMap<?> map, GTRecipe original, NBTTagCompound key, Map<RecipeCondition, Integer> conditions) {
             this.map = map;
             this.original = original;
             this.key = key;
+            this.conditions = conditions;
         }
     }
 }

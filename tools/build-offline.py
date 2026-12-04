@@ -35,7 +35,6 @@ def main():
         if not jar.name.startswith(("E-RUL-FixCore-", "local-erul-"))
     )
     compile_jars.extend(sorted(libraries.rglob("*.jar")))
-    classpath = os.pathsep.join(path.as_posix() for path in compile_jars)
     output = args.output.resolve() if args.output else root / "dist"
     output.mkdir(parents=True, exist_ok=True)
     filename = f"E-RUL-FixCore-{version}-{args.branch}.jar"
@@ -44,6 +43,16 @@ def main():
         folder = Path(work)
         classes = folder / "classes"
         classes.mkdir()
+        # AE2's storage API exposes FastUtil types shipped inside GTNH Ext Lib.
+        extlibs = sorted(mods.glob("gtnhextlib-*.jar"))
+        if len(extlibs) == 1:
+            with zipfile.ZipFile(extlibs[0]) as archive:
+                for name in archive.namelist():
+                    if name.startswith("META-INF/falsepatternlib_repo/it/unimi/dsi/fastutil/") and name.endswith(".jar"):
+                        extracted = folder / Path(name).name
+                        extracted.write_bytes(archive.read(name))
+                        compile_jars.append(extracted)
+        classpath = os.pathsep.join(path.as_posix() for path in compile_jars)
         generated = folder / "Version.java"
         generated.write_text(
             "package com.erul.fixcore; public final class Version { "

@@ -186,7 +186,7 @@ final class AssemblyLineOverrides {
     }
 
     private static GTRecipe prepare(RecipeDraft draft) {
-        if (!draft.inputChances.isEmpty() || !draft.outputChances.isEmpty()) {
+        if (!draft.inputChances.isEmpty() || !draft.outputChances.isEmpty() || !draft.fluidOutputChances.isEmpty()) {
             throw new IllegalArgumentException("普通装配线没有物品概率消耗或产出字段");
         }
         if (!RecipeDraft.noGaps(draft.itemInputs.toArray()) || !RecipeDraft.noGaps(draft.fluidInputs.toArray())) {

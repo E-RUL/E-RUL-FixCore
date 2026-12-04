@@ -17,7 +17,7 @@ $mcRoot = 'E:\MC\.minecraft'
 if (-not $Instance) {
     $Instance = switch ($Branch) {
         'A' { 'E:\MC\.minecraft\versions\GT New Horizons 2.9.0' }
-        'B' { 'E:\MC\.minecraft\versions\GTNH-2.9.0-B' }
+        'B' { 'E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B' }
     }
 }
 
@@ -60,9 +60,15 @@ if ($core) {
     Write-Host "[jar ] E-RUL-FixCore  MISSING  (run tools\install.ps1 -Branch $Branch)" -ForegroundColor Yellow
 }
 
-# 2) shared-library patches (global, not branch specific)
-$log4j = Get-ChildItem (Join-Path $mcRoot 'libraries\org\apache\logging\log4j\log4j-core') -Recurse -Filter 'log4j-core-*.jar' -File |
-    Where-Object { $_.Name -notlike '*.orig-backup' } | Select-Object -First 1
+# 2) Log4j and MessTech patches
+$localLog4j = Join-Path $Instance 'libraries\log4j-core-2.0-beta9-fixed.jar'
+$log4j = Get-Item -LiteralPath $localLog4j -ErrorAction SilentlyContinue
+if (-not $log4j) {
+    $versions = (Get-Item -LiteralPath $Instance -ErrorAction SilentlyContinue).Parent
+    if ($versions.Name -eq 'versions') { $mcRoot = $versions.Parent.FullName }
+    $log4j = Get-ChildItem -LiteralPath (Join-Path $mcRoot 'libraries\org\apache\logging\log4j\log4j-core') -Recurse -Filter 'log4j-core-*.jar' -File |
+        Where-Object { $_.Name -notlike '*.orig-backup' } | Select-Object -First 1
+}
 if ($log4j) {
     $h = (Get-FileHash -LiteralPath $log4j.FullName -Algorithm SHA256).Hash
     $marked = $state['log4j-throwable']

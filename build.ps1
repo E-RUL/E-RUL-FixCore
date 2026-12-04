@@ -1,121 +1,67 @@
-﻿# E-RUL FixCore - build script
-# One command, two branch jars: A = 流程优化版, B = 流程毁灭版.
-# Both come from the same sources; the branch decides which modules are reported (FixModule.branches).
-# No gradle, no network: everything compiles against jars already installed in the pack.
+﻿# E-RUL FixCore - offline build, defaulting to the current GTNH 2.9.2 compile dependencies.
+param(
+    [ValidateSet('A', 'B')][string[]]$Branch = @('A', 'B'),
+    [string]$Instance,
+    [string]$Libraries,
+    [string]$CompileSupport,
+    [string]$Javac,
+    [string]$Python,
+    [string]$OutputDir
+)
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $MyInvocation.MyCommand.Path
-Set-Location $root
-
-$sevenZip = 'C:\Program Files\7-Zip\7z.exe'
-$jdkHome = 'E:\MC\jdk21\jdk-21.0.13+9'
-$javac = Join-Path $jdkHome 'bin\javac.exe'
-$mcDir = 'E:\MC\.minecraft\versions\GTNH-2.9.0-B'
-
-foreach ($p in @($sevenZip, $javac)) {
-    if (-not (Test-Path -LiteralPath $p)) { throw "missing tool: $p" }
+$root = $PSScriptRoot
+$state = Get-Content -LiteralPath (Join-Path $root '..\接续\HANDOFF.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $Instance) { $Instance = $state.instances.B.path }
+$Instance = (Resolve-Path -LiteralPath $Instance).Path
+if (-not $Libraries) { $Libraries = Join-Path (Split-Path -Parent (Split-Path -Parent $Instance)) 'libraries' }
+if (-not $CompileSupport) {
+    $CompileSupport = Join-Path (Split-Path -Parent (Split-Path -Parent $root)) '90_待清理\bq-editor-compile'
+}
+if (-not $Javac) { $Javac = Join-Path $state.toolchain.jdkRun 'bin\javac.exe' }
+if (-not $Python) {
+    $localPython = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $state.toolchain.node))) 'python\python.exe'
+    $Python = if (Test-Path -LiteralPath $localPython -PathType Leaf) { $localPython } else { 'python' }
+}
+if (-not $OutputDir) { $OutputDir = Join-Path $root 'dist' }
+$version = (Get-Content -LiteralPath (Join-Path $root 'version.txt') -Raw).Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid FixCore version: $version" }
+$branches = @($Branch | Sort-Object -Unique)
+[void][IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir))
+$OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
+$names = foreach ($b in $branches) {
+    "E-RUL-FixCore-$version-$b.jar"
+    "E-RUL-FixCore-$version-$b.jar.sha256"
+}
+foreach ($name in $names) {
+    if (Test-Path -LiteralPath (Join-Path $OutputDir $name)) {
+        throw "Build output already exists: $name. Use -OutputDir for a verification build or update version.txt for a new release."
+    }
 }
 
-$version = (Get-Content (Join-Path $root 'version.txt') -Raw).Trim()
-$branches = @('A', 'B')
-Write-Host "== E-RUL FixCore $version (branches: $($branches -join '/')) ==" -ForegroundColor Cyan
-
-# ---- dependency jars (globbed so a pack update does not break the build) ----
-$forge = (Get-ChildItem 'E:\MC\.minecraft\libraries\net\minecraftforge\forge' -Recurse -Filter '*universal.jar' -File |
-    Sort-Object FullName -Descending | Select-Object -First 1).FullName
-$unimixins = (Get-ChildItem (Join-Path $mcDir 'mods') -Filter '*unimixins*.jar' -File | Select-Object -First 1).FullName
-$gregtech = (Get-ChildItem (Join-Path $mcDir 'mods') -Filter 'gregtech-*.jar' -File | Select-Object -First 1).FullName
-$log4jApi = (Get-ChildItem 'E:\MC\.minecraft\libraries\org\apache\logging\log4j\log4j-api' -Recurse -Filter 'log4j-api-*.jar' -File |
-    Sort-Object FullName -Descending | Select-Object -First 1).FullName
-foreach ($dep in @($forge, $unimixins, $gregtech, $log4jApi)) {
-    if (-not $dep -or -not (Test-Path -LiteralPath $dep)) { throw "dependency not found: $dep" }
-    Write-Host ("  dep: " + (Split-Path $dep -Leaf))
+$stage = Join-Path $OutputDir ('.fixcore-build-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $stage | Out-Null
+$published = @()
+try {
+    foreach ($b in $branches) {
+        & $Python (Join-Path $root 'tools\build-offline.py') --branch $b --instance $Instance --libraries $Libraries --compile-support $CompileSupport --javac $Javac --output $stage
+        if ($LASTEXITCODE -ne 0) { throw "Build failed for branch $b (exit $LASTEXITCODE)" }
+    }
+    foreach ($name in $names) {
+        $destination = Join-Path $OutputDir $name
+        [IO.File]::Move((Join-Path $stage $name), $destination)
+        $published += $destination
+    }
+} catch {
+    foreach ($file in $published) { Remove-Item -LiteralPath $file -Force }
+    throw
+} finally {
+    foreach ($name in $names) {
+        $file = Join-Path $stage $name
+        if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+    }
+    if (@(Get-ChildItem -LiteralPath $stage -Force).Count -eq 0) {
+        Remove-Item -LiteralPath $stage -Force
+    }
 }
-$modularui2 = (Get-ChildItem (Join-Path $mcDir 'mods') -Filter 'modularui2-*.jar' -File | Select-Object -First 1).FullName
-$editorCompile = 'E:\MC\_work\90_待清理\bq-editor-compile'
-$mcSrg = Join-Path $editorCompile 'minecraft-srg.jar'
-$forgeSrg = Join-Path $editorCompile 'forge-srg.jar'
-if (-not (Test-Path -LiteralPath $mcSrg) -or -not (Test-Path -LiteralPath $forgeSrg)) { throw 'Run prepare-bq-editor-compile-20261120.py and RemapCompileJar first; mapped jars are compile-only' }
-$bq = (Get-ChildItem (Join-Path $mcDir 'mods') -Filter 'BetterQuesting-*.jar' -File | Select-Object -First 1).FullName
-$lwjgl3ify = (Get-ChildItem (Join-Path $mcDir 'mods') -Filter 'lwjgl3ify-*.jar' -File | Select-Object -First 1).FullName
-$libraryCp = (Get-ChildItem 'E:\MC\.minecraft\libraries' -Recurse -Filter '*.jar' -File | ForEach-Object FullName) -join ';'
-$compileCp = "$mcSrg;$forgeSrg;$unimixins;$gregtech;$log4jApi;$modularui2;$bq;$lwjgl3ify;$libraryCp"
-
-# ---- clean ----
-foreach ($d in @('build\classes', 'build\stubclasses', 'build\jar', 'dist')) {
-    if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
-}
-New-Item -ItemType Directory -Path 'build\classes', 'build\stubclasses', 'build\jar', 'dist' -Force | Out-Null
-New-Item -ItemType Directory -Path 'src\generated\com\erul\fixcore' -Force | Out-Null
-
-# ---- stubs compile once ----
-$stubSrc = Get-ChildItem 'src\main\stubs' -Recurse -Filter '*.java' -File | ForEach-Object { $_.FullName }
-if ($stubSrc) {
-    & $javac --release 8 -nowarn -d 'build\stubclasses' $stubSrc
-    if ($LASTEXITCODE -ne 0) { throw 'stub compile failed' }
-}
-
-$mainSrc = (Get-ChildItem 'src\main\java' -Recurse -Filter '*.java' -File | ForEach-Object { $_.FullName })
-
-# ENV payloads are version-specific and are generated by their dedicated tools, not by the core JAR build.
-
-$results = @()
-foreach ($branch in $branches) {
-    Write-Host ""
-    Write-Host "  --- branch $branch ---" -ForegroundColor Cyan
-
-    # generated version source (branch is a compile-time constant)
-    $verSrc = @"
-package com.erul.fixcore;
-
-/** Generated by build.ps1 from version.txt - do not edit. */
-public final class Version {
-
-    public static final String VERSION = "$version";
-    public static final String BRANCH = "$branch";
-
-    private Version() {}
-}
-"@
-    [System.IO.File]::WriteAllText(
-        (Join-Path $root 'src\generated\com\erul\fixcore\Version.java'),
-        $verSrc,
-        (New-Object System.Text.UTF8Encoding($false)))
-
-    if (Test-Path 'build\classes') { Remove-Item 'build\classes' -Recurse -Force }
-    New-Item -ItemType Directory 'build\classes' -Force | Out-Null
-
-    $allSrc = $mainSrc + (Join-Path $root 'src\generated\com\erul\fixcore\Version.java')
-    & $javac --release 8 -encoding UTF-8 -nowarn -proc:none -cp "$compileCp;build\stubclasses" -d 'build\classes' $allSrc
-    if ($LASTEXITCODE -ne 0) { throw "compile failed (branch $branch)" }
-    Write-Host ("  compiled {0} source file(s)" -f $allSrc.Count)
-
-    # assemble
-    if (Test-Path 'build\jar') { Remove-Item 'build\jar' -Recurse -Force }
-    New-Item -ItemType Directory 'build\jar\META-INF' -Force | Out-Null
-    Copy-Item 'build\classes\*' 'build\jar' -Recurse -Force
-    Copy-Item 'src\main\resources\mixins.erulfixcore.json' 'build\jar' -Force
-    $manifestText = (Get-Content 'src\main\resources\MANIFEST.MF' -Raw).Replace("`r`n", "`n").Replace("`n", "`r`n")
-    [System.IO.File]::WriteAllText((Join-Path $root 'build\jar\META-INF\MANIFEST.MF'), $manifestText, (New-Object System.Text.UTF8Encoding($false)))
-
-    $modInfo = [System.IO.File]::ReadAllText(
-        (Join-Path $root 'src\main\resources\mcmod.info'),
-        (New-Object System.Text.UTF8Encoding($false))).Replace('@VERSION@', $version).Replace('@BRANCH@', $branch)
-    [System.IO.File]::WriteAllText((Join-Path $root 'build\jar\mcmod.info'), $modInfo, (New-Object System.Text.UTF8Encoding($false)))
-
-    $jarName = "E-RUL-FixCore-$version-$branch.jar"
-    $jarPath = Join-Path $root "dist\$jarName"
-    Push-Location 'build\jar'
-    try {
-        & $sevenZip a -tzip -mx=9 -mcu=on -mtm=off -mtc=off -mta=off $jarPath '*' | Out-Null
-    } finally { Pop-Location }
-    if (-not (Test-Path -LiteralPath $jarPath)) { throw "jar not produced (branch $branch)" }
-
-    $hash = (Get-FileHash -LiteralPath $jarPath -Algorithm SHA256).Hash
-    Set-Content -LiteralPath (Join-Path $root "dist\$jarName.sha256") -Value "$hash  $jarName" -Encoding ASCII
-    $results += [pscustomobject]@{ Branch = $branch; Jar = $jarName; Bytes = (Get-Item $jarPath).Length; Sha256 = $hash }
-}
-
-Write-Host ""
-Write-Host "== result ==" -ForegroundColor Green
-$results | Format-Table Branch, Jar, Bytes, Sha256 -AutoSize | Out-String | Write-Host
+$published | Write-Output

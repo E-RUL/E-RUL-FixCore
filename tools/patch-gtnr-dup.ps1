@@ -10,12 +10,12 @@
 # off by default), so nothing is lost by default.
 #
 #   powershell -File tools\patch-gtnr-dup.ps1
-#   powershell -File tools\patch-gtnr-dup.ps1 -Instance "E:\MC\.minecraft\versions\GTNH-2.9.0-B" -WhatIf
+#   powershell -File tools\patch-gtnr-dup.ps1 -Instance "E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B" -WhatIf
 #
 # Revert: restore <gtneverreset jar>.orig-backup and delete the state line.
 
 param(
-    [string]$Instance = 'E:\MC\.minecraft\versions\GTNH-2.9.0-B',
+    [string]$Instance = 'E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B',
     [switch]$WhatIf
 )
 
