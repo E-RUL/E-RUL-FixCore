@@ -1,9 +1,10 @@
 ﻿# E-RUL FixCore - offline build, defaulting to the current GTNH 2.9.2 compile dependencies.
 param(
-    [ValidateSet('A', 'B')][string[]]$Branch = @('A', 'B'),
+    [ValidateSet('B')][string]$Branch = 'B',
     [string]$Instance,
     [string]$Libraries,
     [string]$CompileSupport,
+    [string[]]$CompileMod,
     [string]$Javac,
     [string]$Python,
     [string]$OutputDir
@@ -26,13 +27,15 @@ if (-not $Python) {
 if (-not $OutputDir) { $OutputDir = Join-Path $root 'dist' }
 $version = (Get-Content -LiteralPath (Join-Path $root 'version.txt') -Raw).Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid FixCore version: $version" }
-$branches = @($Branch | Sort-Object -Unique)
+$compileArgs = @()
+if (-not $CompileMod -and -not (Get-ChildItem -LiteralPath (Join-Path $Instance 'mods') -Filter 'qz_miner-*.jar' -File)) {
+    $legacyQz = Join-Path (Split-Path -Parent $CompileSupport) 'B-Dev-Angelica-EZMiner\rollback\qz_miner-5.5.1.jar'
+    if (Test-Path -LiteralPath $legacyQz -PathType Leaf) { $CompileMod = @($legacyQz) }
+}
+foreach ($jar in $CompileMod) { $compileArgs += '--compile-mod', $jar }
 [void][IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDir))
 $OutputDir = (Resolve-Path -LiteralPath $OutputDir).Path
-$names = foreach ($b in $branches) {
-    "E-RUL-FixCore-$version-$b.jar"
-    "E-RUL-FixCore-$version-$b.jar.sha256"
-}
+$names = @("E-RUL-FixCore-$version-B.jar", "E-RUL-FixCore-$version-B.jar.sha256")
 foreach ($name in $names) {
     if (Test-Path -LiteralPath (Join-Path $OutputDir $name)) {
         throw "Build output already exists: $name. Use -OutputDir for a verification build or update version.txt for a new release."
@@ -43,10 +46,8 @@ $stage = Join-Path $OutputDir ('.fixcore-build-' + [Guid]::NewGuid().ToString('N
 New-Item -ItemType Directory -Path $stage | Out-Null
 $published = @()
 try {
-    foreach ($b in $branches) {
-        & $Python (Join-Path $root 'tools\build-offline.py') --branch $b --instance $Instance --libraries $Libraries --compile-support $CompileSupport --javac $Javac --output $stage
-        if ($LASTEXITCODE -ne 0) { throw "Build failed for branch $b (exit $LASTEXITCODE)" }
-    }
+    & $Python (Join-Path $root 'tools\build-offline.py') --instance $Instance --libraries $Libraries --compile-support $CompileSupport --javac $Javac --output $stage @compileArgs
+    if ($LASTEXITCODE -ne 0) { throw "Build failed for B (exit $LASTEXITCODE)" }
     foreach ($name in $names) {
         $destination = Join-Path $OutputDir $name
         [IO.File]::Move((Join-Path $stage $name), $destination)

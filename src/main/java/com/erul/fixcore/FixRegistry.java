@@ -1,7 +1,6 @@
 package com.erul.fixcore;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -16,10 +15,7 @@ import com.erul.fixcore.module.MessTechMetadataModule;
 import com.erul.fixcore.module.TenkeiSoftMixinModule;
 import com.erul.fixcore.module.TenkeiAe2RedirectModule;
 
-/**
- * Single place that knows every fix. A build only reports the modules that belong to its branch
- * ({@link Version#BRANCH}), so the A jar never mentions B-only patches and vice versa.
- */
+/** Lists the compatibility fixes for the B pack. */
 public final class FixRegistry {
 
     private static final List<FixModule> ALL = Collections.unmodifiableList(build());
@@ -42,35 +38,12 @@ public final class FixRegistry {
         return list;
     }
 
-    /** All modules, regardless of branch. */
     public static List<FixModule> modules() {
         return ALL;
     }
 
-    /** Modules that belong to the given branch. */
-    public static List<FixModule> modules(String branch) {
-        List<FixModule> list = new ArrayList<>();
-        for (FixModule m : ALL) {
-            if (Arrays.asList(m.branches())
-                .contains(branch)) {
-                list.add(m);
-            }
-        }
-        return list;
-    }
-
-    public static List<FixModule> ofKind(String branch, FixKind kind) {
-        List<FixModule> list = new ArrayList<>();
-        for (FixModule m : modules(branch)) {
-            if (m.kind() == kind) {
-                list.add(m);
-            }
-        }
-        return list;
-    }
-
     public static void report(Logger log) {
-        List<FixModule> modules = modules(Version.BRANCH);
+        List<FixModule> modules = modules();
         log.info(
             "===== {} {} (modid {}, {} 个补丁) =====",
             FixCoreMod.NAME,

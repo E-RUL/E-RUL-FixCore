@@ -39,11 +39,6 @@ public class GtnrDuplicateMixinModule implements FixModule {
     }
 
     @Override
-    public String[] branches() {
-        return new String[] { "B" };
-    }
-
-    @Override
     public boolean applicable() {
         // CutCorners may be temporarily parked in mods.disabled while testing; then the patch is moot.
         return Probe.modLoaded("gtneverreset") && Probe.modLoaded("CutCorners");

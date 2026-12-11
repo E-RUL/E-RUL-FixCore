@@ -11,10 +11,11 @@ import zipfile
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--branch", required=True, choices=("A", "B"))
+    parser.add_argument("--branch", choices=("B",), help=argparse.SUPPRESS)
     parser.add_argument("--instance", required=True, type=Path, help="GTNH instance containing mods/")
     parser.add_argument("--libraries", required=True, type=Path, help="Launcher libraries directory")
     parser.add_argument("--compile-support", required=True, type=Path, help="Directory containing Minecraft and Forge SRG jars")
+    parser.add_argument("--compile-mod", type=Path, action="append", default=[], help="Additional compile-only mod jar")
     parser.add_argument("--javac", default="javac", help="Path to a Java 21 or newer javac")
     parser.add_argument("--output", type=Path, help="Output directory (defaults to dist/)")
     args = parser.parse_args()
@@ -35,9 +36,13 @@ def main():
         if not jar.name.startswith(("E-RUL-FixCore-", "local-erul-"))
     )
     compile_jars.extend(sorted(libraries.rglob("*.jar")))
+    for jar in args.compile_mod:
+        if not jar.is_file():
+            parser.error(f"Compile-only mod missing: {jar}")
+        compile_jars.append(jar.resolve())
     output = args.output.resolve() if args.output else root / "dist"
     output.mkdir(parents=True, exist_ok=True)
-    filename = f"E-RUL-FixCore-{version}-{args.branch}.jar"
+    filename = f"E-RUL-FixCore-{version}-B.jar"
 
     with tempfile.TemporaryDirectory(prefix="fixcore-", dir=output) as work:
         folder = Path(work)
@@ -57,7 +62,6 @@ def main():
         generated.write_text(
             "package com.erul.fixcore; public final class Version { "
             f'public static final String VERSION = "{version}"; '
-            f'public static final String BRANCH = "{args.branch}"; '
             "private Version() {} }\n",
             "utf-8",
         )
@@ -71,9 +75,12 @@ def main():
         with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.writestr("META-INF/MANIFEST.MF", (resources / "MANIFEST.MF").read_text("utf-8").replace("\n", "\r\n"))
             metadata = (resources / "mcmod.info").read_text("utf-8")
-            archive.writestr("mcmod.info", metadata.replace("@VERSION@", version).replace("@BRANCH@", args.branch))
+            archive.writestr("mcmod.info", metadata.replace("@VERSION@", version))
             for path in sorted(resources.glob("mixins.*.json")):
                 archive.write(path, path.name)
+            for path in sorted((resources / "assets").rglob("*")):
+                if path.is_file():
+                    archive.write(path, path.relative_to(resources).as_posix())
             for path in sorted(classes.rglob("*.class")):
                 archive.write(path, path.relative_to(classes).as_posix())
         with zipfile.ZipFile(candidate) as archive:

@@ -21,12 +21,25 @@ public final class TypePicker extends WorkbenchScreen {
  }
  @Override public void initPanel() {
      super.initPanel();
-     int w = getTransform().getWidth(), h = getTransform().getHeight();
+     int w = getTransform().getWidth();
      addPanel(new PanelTextBox(new GuiRectangle(12, 10, w-24, 16), tasks ? "§b添加完成条件" : "§b添加奖励类型"));
-     filter = new WorkbenchField(new GuiRectangle(12, 31, w-112, 21), query);
-     addPanel(filter);
-     btn(w-94, 31, 82, "搜索", () -> { query = filter.getRawText(); page = 0; initPanel(); });
+     filter = new WorkbenchField(new GuiRectangle(12, 31, w - 24, 21), query);
+     addPanel(filter.setWatermark("搜索类型"));
+     refreshResults();
+ }
 
+ @Override public void func_73876_c() {
+     super.func_73876_c();
+     if (filter == null || query.equals(filter.getRawText())) return;
+     query = filter.getRawText();
+     page = 0;
+     refreshResults();
+ }
+
+ private void refreshResults() { replaceSearchResults(this::addResults); }
+
+ private void addResults() {
+     int w = getTransform().getWidth(), h = getTransform().getHeight();
      WorkbenchSearch search = new WorkbenchSearch(query);
      Collection<? extends IFactoryData> factories = tasks ? TaskRegistry.INSTANCE.getAll() : RewardRegistry.INSTANCE.getAll();
      List<Map.Entry<IFactoryData, String>> values = new ArrayList<>();
@@ -48,7 +61,7 @@ public final class TypePicker extends WorkbenchScreen {
          });
      }
      btn(12,h-35,75,"返回",()->displayParent());
-     btn(92,h-35,75,"上一页",()->{page--;initPanel();});
-     btn(172,h-35,75,"下一页",()->{page++;initPanel();});
+     btn(92,h-35,75,"上一页",()->{page--;refreshResults();});
+     btn(172,h-35,75,"下一页",()->{page++;refreshResults();});
  }
 }

@@ -1,7 +1,9 @@
 package com.erul.fixcore.editor;
 
 import codechicken.nei.ItemPanels;
+import codechicken.nei.ItemPanel.ItemPanelSlot;
 import codechicken.nei.NEIClientConfig;
+import codechicken.nei.NEIClientUtils;
 import codechicken.nei.Button;
 import codechicken.nei.api.API;
 import codechicken.nei.api.INEIGuiHandler;
@@ -50,6 +52,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.oredict.OreDictionary;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
@@ -58,6 +61,7 @@ import org.lwjgl.opengl.GL11;
 final class RecipeWorkbench extends GuiContainer
     implements IGuiClientSide, IGuiHandleMouseWheel {
     private static final int MIN_WIDTH = 196;
+    private static final long SEARCH_DELAY_NANOS = 150_000_000L;
     private static final DrawableResource RECIPE_FRAME = new DrawableBuilder("nei:textures/gui/recipebg.png",
         0, 0, 184, 174).setSlices(9, 9, 9, 9).build();
     private static final DrawableResource NEI_SLOT = new DrawableBuilder("nei:textures/slot.png",
@@ -112,8 +116,10 @@ final class RecipeWorkbench extends GuiContainer
     private RecipeDraft draft;
     private NBTTagCompound baseline;
     private GhostSlot selected;
-    private ItemStack sample;
-    private boolean sampleHeld;
+    private ItemStack dragSource;
+    private int dragX;
+    private int dragY;
+    private boolean dragging;
     private boolean customOnly;
     private boolean confirmDelete;
     private int recipeIndex;
@@ -128,9 +134,15 @@ final class RecipeWorkbench extends GuiContainer
     private int itemY;
     private boolean compact;
     private boolean nativeLayout;
+    private boolean assemblyLayout;
     private String inputQuery = "";
     private String outputQuery = "";
     private String machineQuery = "";
+    private String inputText = "";
+    private String outputText = "";
+    private String machineText = "";
+    private long searchAt;
+    private boolean searchBlocked;
     private String message = "";
     private GuiTextField search;
     private GuiTextField inputSearch;
@@ -208,6 +220,7 @@ final class RecipeWorkbench extends GuiContainer
     }
 
     @Override public void func_146281_b() {
+        clearDrag();
         fields.forEach(field -> field.func_146195_b(false));
         Keyboard.enableRepeatEvents(false);
         // The preview has no server window or carried stack to return.
@@ -216,13 +229,22 @@ final class RecipeWorkbench extends GuiContainer
     @Override public boolean func_73868_f() { return false; }
 
     private void rebuild() {
-        fields.forEach(field -> field.func_146195_b(false));
+        captureSearchText();
+        rebuild(false);
+    }
+
+    private void rebuild(boolean keepSearchFields) {
+        fields.forEach(field -> {
+            if (!keepSearchFields || !isSearchField(field)) field.func_146195_b(false);
+        });
         fields.clear();
         actions.clear();
         field_146292_n.clear();
-        search = null;
-        inputSearch = null;
-        outputSearch = null;
+        if (!keepSearchFields) {
+            search = null;
+            inputSearch = null;
+            outputSearch = null;
+        }
         ticks = null;
         eut = null;
         voltage = null;
@@ -277,10 +299,9 @@ final class RecipeWorkbench extends GuiContainer
         if (compact) {
             button(46, 25, 38, "筛选", () -> navigate(() -> openMenu(Mode.FILTER)));
         } else {
-            int searchWidth = (width - 62) / 2;
-            inputSearch = field(7, 44, searchWidth, inputQuery, 96);
-            outputSearch = field(12 + searchWidth, 44, searchWidth, outputQuery, 96);
-            button(width - 45, 43, 39, "筛选", this::search);
+            int searchWidth = (width - 19) / 2;
+            inputSearch = searchField(inputSearch, 7, 44, searchWidth, inputText);
+            outputSearch = searchField(outputSearch, 12 + searchWidth, 44, searchWidth, outputText);
         }
         GhostSlot previous = selected;
         buildSlots();
@@ -554,18 +575,17 @@ final class RecipeWorkbench extends GuiContainer
     }
 
     private void menuControls() {
-        button(6, 5, 18, "‹", () -> {
-            if (map == null) showParent();
-            else { mode = Mode.RECIPE; rebuild(); }
-        });
+        button(6, 5, 18, "‹", this::leaveSearchMenu);
         if (mode == Mode.FILTER) {
-            inputSearch = field(47, 29, width - 54, inputQuery, 96);
-            outputSearch = field(47, 50, width - 54, outputQuery, 96);
-            button(width - 54, 71, 48, "筛选", this::search);
+            inputSearch = searchField(inputSearch, 47, 29, width - 54, inputText);
+            outputSearch = searchField(outputSearch, 47, 50, width - 54, outputText);
+            button(width - 73, 71, 66, "查看配方", this::leaveSearchMenu);
             return;
         }
-        search = field(7, 29, width - 64, machineQuery, 96);
-        button(width - 54, 28, 48, "搜索", this::search);
+        if (EditorClient.hasInfusions()) {
+            button(width - 66, 5, 60, "奥术注魔", () -> EditorClient.openInfusions(this));
+        }
+        search = searchField(search, 7, 29, width - 14, machineText);
         List<RecipeMap<?>> results = matchingMaps();
         int perPage = Math.max(1, (bagY - 80) / 18);
         int last = Math.max(0, (results.size() - 1) / perPage);
@@ -579,6 +599,15 @@ final class RecipeWorkbench extends GuiContainer
         button(54, bagY - 24, 44, "下一页", () -> { menuPage++; rebuild(); }).field_146124_l = menuPage < last;
     }
 
+    private void leaveSearchMenu() {
+        if (mode == Mode.FILTER) updateSearch(true);
+        if (map == null) showParent();
+        else {
+            mode = Mode.RECIPE;
+            rebuild();
+        }
+    }
+
     private void openMenu(Mode next) {
         mode = next;
         menuPage = 0;
@@ -590,25 +619,54 @@ final class RecipeWorkbench extends GuiContainer
         mode = Mode.RECIPE;
         inputQuery = "";
         outputQuery = "";
+        inputText = "";
+        outputText = "";
+        searchBlocked = false;
         if (!RecipeDraft.supportsMap(map) || map == RecipeMaps.assemblylineVisualRecipes) customOnly = false;
         refreshRecipes(null);
         rebuild();
     }
 
-    private void search() {
-        if (inputSearch != null) {
-            navigate(() -> {
-                inputQuery = inputSearch.func_146179_b().trim();
-                outputQuery = outputSearch.func_146179_b().trim();
-                mode = Mode.RECIPE;
-                refreshRecipes(null);
-                rebuild();
-            });
-        } else {
-            machineQuery = search.func_146179_b().trim();
-            menuPage = 0;
-            rebuild();
+    private void captureSearchText() {
+        String input = inputSearch == null ? inputText : inputSearch.func_146179_b();
+        String output = outputSearch == null ? outputText : outputSearch.func_146179_b();
+        String machine = search == null ? machineText : search.func_146179_b();
+        if (!inputText.equals(input) || !outputText.equals(output) || !machineText.equals(machine)) {
+            inputText = input;
+            outputText = output;
+            machineText = machine;
+            searchAt = System.nanoTime() + SEARCH_DELAY_NANOS;
         }
+    }
+
+    private void updateSearch(boolean immediate) {
+        if (pendingNavigation != null || search == null && inputSearch == null) return;
+        captureSearchText();
+        if (!immediate && System.nanoTime() - searchAt < 0) return;
+        if (search != null) {
+            String query = machineText.trim();
+            if (machineQuery.equals(query)) return;
+            machineQuery = query;
+            menuPage = 0;
+        } else {
+            String input = inputText.trim();
+            String output = outputText.trim();
+            searchBlocked = false;
+            if (inputQuery.equals(input) && outputQuery.equals(output)) return;
+            if (!collect() || baseline != null && !baseline.equals(snapshot())) {
+                searchBlocked = true;
+                searchAt = System.nanoTime() + SEARCH_DELAY_NANOS;
+                return;
+            }
+            inputQuery = input;
+            outputQuery = output;
+            refreshRecipes(null);
+        }
+        rebuild(true);
+    }
+
+    private boolean isSearchField(GuiTextField field) {
+        return field == search || field == inputSearch || field == outputSearch;
     }
 
     private List<RecipeMap<?>> matchingMaps() {
@@ -834,12 +892,19 @@ final class RecipeWorkbench extends GuiContainer
                 baseline = snapshot();
             } else {
                 UUID id = overrides.saveCustom(map, recipe.customId, draft);
+                captureSearchText();
+                if (inputQuery.equals(inputText.trim()) && outputQuery.equals(outputText.trim())) {
+                    inputText = "";
+                    outputText = "";
+                }
+                inputSearch = null;
+                outputSearch = null;
                 inputQuery = "";
                 outputQuery = "";
                 refreshRecipes(new RecipeRef(null, null, id));
             }
             mode = Mode.RECIPE;
-            message = "已保存。重启游戏后生效";
+            message = "已保存。重启或重载配方后实装";
             rebuild();
         } catch (IOException | RuntimeException failure) {
             message = "保存失败：" + failure.getMessage();
@@ -858,7 +923,7 @@ final class RecipeWorkbench extends GuiContainer
             overrides.saveEyeConditions(map, recipe.original, conditions);
             mode = Mode.RECIPE;
             loadDraft(recipe);
-            message = "已保存。重启游戏后生效";
+            message = "已保存。重启或重载配方后实装";
             rebuild();
         } catch (IOException | RuntimeException failure) {
             message = "保存失败：" + failure.getMessage();
@@ -877,11 +942,11 @@ final class RecipeWorkbench extends GuiContainer
             if (recipe.isOriginal()) {
                 recipe.saveOverride(null);
                 loadDraft(recipe);
-                message = "已安排恢复原配方，重启后生效";
+                message = "已保存恢复。重启或重载配方后实装";
             } else {
                 overrides.saveCustom(map, recipe.customId, null);
                 refreshRecipes(null);
-                message = "已删除自定义配方，重启后生效";
+                message = "已保存删除。重启或重载配方后实装";
             }
             rebuild();
         } catch (IOException | RuntimeException failure) {
@@ -891,11 +956,28 @@ final class RecipeWorkbench extends GuiContainer
 
     private void buildSlots() {
         slots.clear();
+        assemblyLayout = false;
         if (draft == null) return;
         BasicUIProperties ui = map.getFrontend().getUIProperties();
         int[] counts = {Math.max(ui.maxItemInputs, draft.itemInputs.size()),
             Math.max(ui.maxItemOutputs, draft.itemOutputs.size()), Math.max(ui.maxFluidInputs, draft.fluidInputs.size()),
             Math.max(ui.maxFluidOutputs, draft.fluidOutputs.size())};
+        if (map == RecipeMaps.assemblylineVisualRecipes && numberY - slotTop >= 76
+            && counts[0] <= 16 && counts[1] <= 1 && counts[2] <= 4 && counts[3] == 0) {
+            assemblyLayout = true;
+            nativeLayout = false;
+            slotPages = 1;
+            int left = (width - 154) / 2;
+            int top = assemblySlotTop();
+            for (int i = 0; i < counts[0]; i++) {
+                slots.add(new GhostSlot(Group.ITEM_IN, i, left + i % 4 * 18, top + i / 4 * 18));
+            }
+            for (int i = 0; i < counts[2]; i++) {
+                slots.add(new GhostSlot(Group.FLUID_IN, i, left + 76, top + i * 18));
+            }
+            if (counts[1] == 1) slots.add(new GhostSlot(Group.ITEM_OUT, 0, left + 136, top + 27));
+            return;
+        }
         if (draft.breeding != null) counts[0] = CropBreedingOverrides.inputSlots(draft);
         List<GhostSlot> nativeSlots = new ArrayList<>();
         if (numberY - slotTop >= 78) {
@@ -925,6 +1007,10 @@ final class RecipeWorkbench extends GuiContainer
                     slotTop + cell / columns * 18));
             }
         }
+    }
+
+    private int assemblySlotTop() {
+        return slotTop + (numberY - slotTop - 76) / 2;
     }
 
     private void addNative(List<GhostSlot> result, Group group, List<Pos2d> positions, int count) {
@@ -973,6 +1059,12 @@ final class RecipeWorkbench extends GuiContainer
         field.func_146180_a(text);
         fields.add(field);
         return field;
+    }
+
+    private GuiTextField searchField(GuiTextField existing, int x, int y, int w, String text) {
+        if (existing == null) return field(x, y, w, text, 96);
+        fields.add(existing);
+        return existing;
     }
 
     @Override protected void func_146284_a(GuiButton button) {
@@ -1054,18 +1146,19 @@ final class RecipeWorkbench extends GuiContainer
             if (mode == Mode.FILTER) {
                 text("原料", 7, 33);
                 text("产物", 7, 54);
-                text("可搜物品、流体或注册名", 7, 75);
+                text("匹配 " + recipes.size() + " 条配方", 7, 75);
             }
         }
         fields.forEach(GuiTextField::func_146194_f);
         if (mode == Mode.RECIPE && !compact) {
             drawSearchHint(inputSearch, "原料名称", 11);
-            drawSearchHint(outputSearch, "产物名称", 16 + (width - 62) / 2);
+            drawSearchHint(outputSearch, "产物名称", 16 + (width - 19) / 2);
         }
         if (mode == Mode.RECIPE || mode == Mode.RESEARCH || mode == Mode.CONDITIONS) {
-            text(fit(message, width - 12), 6, statusY());
+            String status = mode == Mode.RECIPE && searchBlocked ? "草稿待保存，筛选暂缓" : message;
+            text(fit(status, width - 12), 6, statusY());
         }
-        if (!compact) text("背包 · 取样", bagLeft, bagY - 9);
+        if (!compact) text("背包 · 拖入配方槽", bagLeft, bagY - 9);
         GL11.glColor4f(1, 1, 1, 1);
         NEI_BACKPACK.draw(x + bagLeft, y + bagY);
     }
@@ -1093,8 +1186,8 @@ final class RecipeWorkbench extends GuiContainer
             }
             return;
         }
-        if (sampleHeld && sample != null) {
-            drawItem(sample.func_77946_l(), mouseX - 8, mouseY - 8);
+        if (dragging) {
+            drawItem(dragSource.func_77946_l(), mouseX - 8, mouseY - 8);
             return;
         }
         if ((mode == Mode.RECIPE || mode == Mode.RESEARCH) && mouseX >= field_147003_i + 6 && mouseX < field_147003_i + width - 6
@@ -1168,7 +1261,14 @@ final class RecipeWorkbench extends GuiContainer
         int y = nativeLayout ? slotTop - 3 + ui.progressBarPos.y : slotTop + 17;
         int width = nativeLayout ? ui.progressBarSize.width : 25;
         int height = nativeLayout ? ui.progressBarSize.height : 16;
+        if (assemblyLayout) {
+            x = (this.width - 154) / 2 + 101;
+            y = assemblySlotTop() + 28;
+        }
         if (x < 6 || x + width > this.width - 6 || y < slotTop || y + height > numberY) return;
+        for (GhostSlot slot : slots) {
+            if (x < slot.x + 18 && slot.x < x + width && y < slot.y + 18 && slot.y < y + height) return;
+        }
         UITexture texture = ui.progressBarTexture.get().getSubArea(0, 0.5f, 1, 1);
         texture.draw(field_147003_i + x, field_147009_r + y, width, height, tick);
     }
@@ -1198,6 +1298,7 @@ final class RecipeWorkbench extends GuiContainer
         }
         fields.forEach(field -> field.func_146192_a(x, y, button));
         if (button == 0) {
+            clearDrag();
             for (RecipeConditionSlider slider : conditionSliders.values()) {
                 if (slider.func_146116_c(field_146297_k, x, y)) {
                     draggedCondition = slider;
@@ -1215,13 +1316,17 @@ final class RecipeWorkbench extends GuiContainer
         }
         boolean editing = (mode == Mode.RECIPE || mode == Mode.RESEARCH) && editable();
         if (button == 0 && editing && NEIClientConfig.isEnabled()) {
+            if (NEIClientUtils.altKey() && ItemPanels.itemPanel.isVisible()) {
+                ItemPanelSlot group = ItemPanels.itemPanel.getSlotMouseOver(x, y);
+                if (group != null && group.groupIndex >= 0 && ItemPanels.itemPanel.handleClick(x, y, button)) return;
+            }
             ItemStack stack = ItemPanels.itemPanel.isVisible()
                 ? ItemPanels.itemPanel.getStackMouseOverWithQuantity(x, y) : null;
             if (stack == null && ItemPanels.bookmarkPanel.isVisible()) {
                 stack = ItemPanels.bookmarkPanel.getStackMouseOverWithQuantity(x, y);
             }
             if (stack != null) {
-                pick(stack);
+                startDrag(stack, x, y);
                 return;
             }
         }
@@ -1234,10 +1339,7 @@ final class RecipeWorkbench extends GuiContainer
                 slot.clear();
                 if (slot.group == Group.ITEM_IN) positiveInputCounts.remove(slot.index);
                 selected = null;
-                sample = null;
                 rebuild();
-            } else if (button == 0 && sample != null) {
-                put(slot, sample);
             } else if (button == 0) {
                 selected = slot;
                 rebuild();
@@ -1247,18 +1349,11 @@ final class RecipeWorkbench extends GuiContainer
         int bagIndex = bagAt(x, y);
         if (button == 0 && bagIndex >= 0 && editing) {
             ItemStack stack = bagItem(bagIndex);
-            if (stack != null) pick(stack);
+            if (stack != null) startDrag(stack, x, y);
             return;
         }
         // Delegate clicks outside editor controls to the original NEI/container hooks.
         super.func_73864_a(x, y, button);
-    }
-
-    private void pick(ItemStack stack) {
-        if (!collect()) return;
-        sample = stack.func_77946_l();
-        sampleHeld = true;
-        message = "拖到配方槽，或点槽放入 " + stack.func_82833_r();
     }
 
     @Override protected void func_146286_b(int x, int y, int button) {
@@ -1268,11 +1363,11 @@ final class RecipeWorkbench extends GuiContainer
             draggedCondition = null;
             return;
         }
-        if (sampleHeld && button == 0) {
-            sampleHeld = false;
-            GhostSlot slot = slotAt(x, y);
-            if (slot != null) put(slot, sample);
-            else if (selected != null) put(selected, sample);
+        if (dragSource != null && button == 0) {
+            ItemStack stack = dragSource;
+            GhostSlot slot = dragging ? slotAt(x, y) : null;
+            clearDrag();
+            if (slot != null) put(slot, stack);
             return;
         }
         super.func_146286_b(x, y, button);
@@ -1280,8 +1375,24 @@ final class RecipeWorkbench extends GuiContainer
 
     @Override protected void func_146273_a(int x, int y, int button, long elapsed) {
         if (pendingNavigation != null) return;
-        if (button == 0 && draggedCondition != null) draggedCondition.mouseDragged(x, y);
-        else super.func_146273_a(x, y, button, elapsed);
+        if (button == 0 && draggedCondition != null) {
+            draggedCondition.mouseDragged(x, y);
+        } else if (button == 0 && dragSource != null) {
+            if (Math.max(Math.abs(x - dragX), Math.abs(y - dragY)) >= 4) dragging = true;
+        } else {
+            super.func_146273_a(x, y, button, elapsed);
+        }
+    }
+
+    private void startDrag(ItemStack stack, int x, int y) {
+        dragSource = stack.func_77946_l();
+        dragX = x;
+        dragY = y;
+    }
+
+    private void clearDrag() {
+        dragSource = null;
+        dragging = false;
     }
 
     private void put(GhostSlot slot, ItemStack stack) {
@@ -1305,7 +1416,6 @@ final class RecipeWorkbench extends GuiContainer
             slot.putItem(stack);
             if (slot.group == Group.ITEM_IN) positiveInputCounts.remove(slot.index);
         }
-        sample = null;
         message = "已放入草稿。右键清空槽位";
         rebuild();
     }
@@ -1318,17 +1428,17 @@ final class RecipeWorkbench extends GuiContainer
             return;
         }
         if (key == Keyboard.KEY_ESCAPE) {
-            if (sample != null) { sample = null; sampleHeld = false; message = "已取消取样"; }
+            if (dragSource != null) clearDrag();
             else if (mode == Mode.RESEARCH) returnFromResearch();
             else if (mode == Mode.CONDITIONS) returnToRecipe();
-            else if (mode != Mode.RECIPE && map != null) { mode = Mode.RECIPE; rebuild(); }
+            else if (mode != Mode.RECIPE && map != null) leaveSearchMenu();
             else closeEditor();
             return;
         }
         for (GuiTextField field : fields) {
             if (!field.func_146206_l()) continue;
             if (key == Keyboard.KEY_RETURN || key == Keyboard.KEY_NUMPADENTER) {
-                if (field == search || field == inputSearch || field == outputSearch) search();
+                if (isSearchField(field)) updateSearch(true);
                 else if (collect()) {
                     if (field == chance && outputChance != null) rebuild();
                     else field.func_146195_b(false);
@@ -1346,6 +1456,7 @@ final class RecipeWorkbench extends GuiContainer
         super.func_73876_c();
         refreshBackpack();
         fields.forEach(GuiTextField::func_146178_a);
+        updateSearch(false);
     }
 
     private void refreshBackpack() {
@@ -1476,7 +1587,19 @@ final class RecipeWorkbench extends GuiContainer
     }
 
     private static boolean itemMatch(ItemStack stack, String query) {
-        return matches(stack.func_82833_r() + " " + RecipeDraft.registeredName(stack), query);
+        if (stack.func_77973_b() == null) return false;
+        String registeredName = RecipeDraft.registeredName(stack);
+        if (registeredName != null && matches(registeredName, query)) return true;
+        // Some mod items use the damage value as an array index when building their display name.
+        if (stack.func_77960_j() == OreDictionary.WILDCARD_VALUE) {
+            stack = stack.func_77946_l();
+            stack.func_77964_b(0);
+        }
+        try {
+            return matches(stack.func_82833_r() + " " + registeredName, query);
+        } catch (RuntimeException invalidDisplayName) {
+            return false;
+        }
     }
 
     private static boolean fluidMatch(FluidStack stack, String query) {

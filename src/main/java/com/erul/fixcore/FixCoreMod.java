@@ -1,5 +1,6 @@
 package com.erul.fixcore;
 
+import com.erul.fixcore.ae.CreativeCraftingModule;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -23,12 +24,12 @@ import cpw.mods.fml.common.event.FMLServerStoppedEvent;
     modid = FixCoreMod.MODID,
     name = FixCoreMod.NAME,
     version = Version.VERSION,
-    dependencies = "after:gregtech;after:MessTech",
+    dependencies = "after:gregtech;after:MessTech;after:appliedenergistics2",
     acceptableRemoteVersions = "*")
 public class FixCoreMod {
 
     public static final String MODID = "erulfixcore";
-    public static final String NAME = "E-RUL 的私货修复核心 " + Version.BRANCH + " 版";
+    public static final String NAME = "E-RUL FixCore";
 
     private static final Logger LOG = LogManager.getLogger(MODID);
     private File configDirectory;
@@ -49,7 +50,7 @@ public class FixCoreMod {
     }
 
     private static boolean hasWorkbench() {
-        return "B".equals(Version.BRANCH) && FMLCommonHandler.instance().getSide().isClient()
+        return FMLCommonHandler.instance().getSide().isClient()
             && Loader.isModLoaded("betterquesting");
     }
 
@@ -65,5 +66,8 @@ public class FixCoreMod {
     public void preInit(FMLPreInitializationEvent event) {
         configDirectory = event.getModConfigurationDirectory();
         FixRegistry.report(LOG);
+        if (Loader.isModLoaded("appliedenergistics2")) {
+            CreativeCraftingModule.register();
+        }
     }
 }

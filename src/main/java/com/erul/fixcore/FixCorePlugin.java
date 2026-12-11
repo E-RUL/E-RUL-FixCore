@@ -18,16 +18,13 @@ public class FixCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
 
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
-        return "B".equals(Version.BRANCH)
-            && loadedCoreMods.contains("club.heiqi.qz_miner.mixins.QzMinerEarlyMixinLoader")
+        return loadedCoreMods.contains("club.heiqi.qz_miner.mixins.QzMinerEarlyMixinLoader")
                 ? Collections.singletonList("MixinQzMinerServerTick") : Collections.emptyList();
     }
 
     @Override
     public String[] getASMTransformerClass() {
-        return "B".equals(Version.BRANCH)
-            ? new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer" }
-            : new String[0];
+        return new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer" };
     }
 
     @Override

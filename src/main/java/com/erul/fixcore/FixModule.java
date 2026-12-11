@@ -20,16 +20,6 @@ public interface FixModule {
     /** One line of extra context printed in the status table. */
     String note();
 
-    /**
-     * Branches this fix belongs to: "A" = 流程优化版, "B" = 流程毁灭版.
-     *
-     * <p>Both packs share one source tree; a build only ships the modules of its own branch. Add a
-     * B-only fix by overriding this and returning {@code new String[] { "B" }}.
-     */
-    default String[] branches() {
-        return new String[] { "A", "B" };
-    }
-
     /** Default rule: every required mod is loaded. Override for finer conditions. */
     default boolean applicable() {
         for (String mod : requiredMods()) {

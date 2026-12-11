@@ -1,30 +1,28 @@
-# E-RUL 的私货修复核心（E-RUL FixCore）
+# E-RUL FixCore
 
-FixCore 为 Minecraft 1.7.10 的 GT New Horizons 私货环境提供模组兼容修复。B 版还提供中文任务与机器配方综合工作站。
+E-RUL FixCore 为 **GTNH2.9.2流程毁灭**提供模组兼容修复和中文工作站。游戏版本为 Minecraft 1.7.10，模组 ID 为 `erulfixcore`。
 
-当前源码版本为 **2.9.15**，模组 ID 为 `erulfixcore`。本版构建和启动回归针对 **GTNH 2.9.2-B**。有关各版本改动和操作方式，见 [更新记录](CHANGELOG.md) 和 [综合工作站使用说明](BQ工作台使用说明.md)。
+当前核心版本见 [version.txt](version.txt)，各版改动见 [更新记录](CHANGELOG.md)。详细操作见 [综合工作站使用说明](BQ工作台使用说明.md)。
 
 ## 工作站
 
-B 版输入 `/erul` 打开综合工作站，输入 `/erulbq` 直达 Better Questing 任务编辑器。
+在本地单人世界输入 `/erul` 打开综合工作站，输入 `/erulbq` 直达 Better Questing 任务编辑器。
 
 - **GT 机器配方**支持 NEI 和背包取样，按原料、产物分别筛选，编辑已有配方及新建或删除自定义配方。普通 GT 配方支持不消耗的输入、物品消耗概率，以及物品和流体产出概率。已设置的机器条件显示在 NEI 自定义配方标记旁。
 - **普通装配线**的加工参数和研究数据一起保存。更新会同步到全能原初装配矩阵，以及巨型装配线和大肥鱼装配中符合各自规则的配方。原初装配矩阵重建 NEI 页面时保留已有配方的模组来源。
+- **奥术注魔**支持编辑中心物品、外围材料、源质、风险、研究和产物。适配的 GTNL 工业注魔设备可使用已保存的配方。
 - **BQ 任务工作台**支持编辑任务文字、奖励、完成条件和前置关系，也可使用原生章节网格。提交编辑沿用 Better Questing 的服务端权限。
 
-## 选择分支并安装
+保存后可在 NEI 查看配方预览。在单人世界执行 `/erulapplyrecipes` 将改动应用到机器，或在下次进入世界时加载。
 
-| 分支 | 对应实例 | 产物 |
-| --- | --- | --- |
-| A | 流程优化版 | `E-RUL-FixCore-<版本>-A.jar` |
-| B | 流程毁灭版 | `E-RUL-FixCore-<版本>-B.jar` |
+## 安装
 
-退出游戏后，将对应分支的 jar 放入实例的 `mods/`。更新时先把旧核心 jar 移到 `mods/` 外作备份，再放入新版。每个实例只保留一个活动的 FixCore jar。回滚时退出游戏并换回备份。
+退出游戏后，把 `E-RUL-FixCore-<版本>-B.jar` 放入流程毁灭实例的 `mods/`。更新时先把旧核心 jar 移到 `mods/` 外，再放入新版。每个实例只保留一个活动的 FixCore jar。
 
 也可用 [安装脚本](tools/install.ps1)。运行时显式传入 `-Instance`，避免落到旧实例的默认路径。脚本从本仓库的 `dist/` 取 jar 并移除实例中的旧核心 jar，使用前请先备份旧 jar。
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1 -Branch B -Instance "C:\GTNH\GTNH-2.9.2-B"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1 -Instance "C:\GTNH\GTNH-2.9.2-B"
 ```
 
 ## 离线构建
@@ -32,10 +30,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\install.ps1 -Branch B 
 准备 Python 3、JDK 21 或更新版本、GTNH 2.9.2 实例及启动器的 `libraries/`。将对应版本的 `minecraft-srg.jar` 和 `forge-srg.jar` 放进编译接口目录，再从仓库根目录运行。
 
 ```powershell
-python tools/build-offline.py --branch B --instance "C:\GTNH\GTNH-2.9.2-B" --libraries "C:\GTNH\libraries" --compile-support "C:\GTNH\compile-srg"
+python tools/build-offline.py --instance "C:\GTNH\GTNH-2.9.2-B" --libraries "C:\GTNH\libraries" --compile-support "C:\GTNH\compile-srg" --compile-mod "C:\GTNH\compile-srg\qz_miner-5.5.1.jar"
 ```
 
-使用 `--branch A` 构建 A 版。JDK 未加到 PATH 时，用 `--javac` 指定编译器。jar 和 SHA-256 校验文件默认输出到 `dist/`，可用 `--output` 改路径。构建从本地读取依赖，SRG 接口和其他模组 jar 只参与编译。2.9.0 的 NEI 缺少当前工作站源码使用的界面接口，构建 A 版也请使用上述 2.9.2 依赖。
+JDK 未加到 PATH 时，用 `--javac` 指定编译器。jar 和 SHA-256 校验文件默认输出到 `dist/`，可用 `--output` 改路径。SRG 接口和 `--compile-mod` 指定的 Qz Miner 只参与编译。
 
 ## 兼容修复
 
@@ -45,8 +43,8 @@ python tools/build-offline.py --branch B --instance "C:\GTNH\GTNH-2.9.2-B" --lib
 | `gt-tooltip-api` | 为按旧 GT 接口编译的附属提供多方块提示兼容入口 |
 | `pump-queue-parallel` | 兼容 GT 太空泵队列写入 Apeiron 的大整数并行参数 |
 | `apeiron-infinity-cell` | 恢复 Apeiron 在 AE2 Infinity Cell 上需要的方法入口，修复 NEI 物品筛选时的注入失败 |
-| `bq-workbench` | 在 B 版中提供中文任务及机器配方工作站 |
-| `tenkei-soft-mixin` | B 版启动时处理 TenkeiTech 与 Apeiron 的和谐之眼重定向冲突，保留原始 TenkeiTech jar |
+| `bq-workbench` | 提供中文任务及机器配方工作站 |
+| `tenkei-soft-mixin` | 启动时处理 TenkeiTech 与 Apeiron 的和谐之眼重定向冲突，保留原始 TenkeiTech jar |
 
 启动日志列出各模块的检测结果。`ACTIVE` 表示模块适用，`SKIP` 表示跳过，`MANUAL` 表示需要应用对应的环境补丁。
 

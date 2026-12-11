@@ -15,16 +15,30 @@
     "MixinEyeOfHarmonyConditions",
     "MixinMultiblockTooltipBuilder",
     "MixinPumpQueueParallel",
-    "MixinInfinityCellCompatibility"
+    "MixinInfinityCellCompatibility",
+    "CreativeFastJobAccess",
+    "MixinCreativeCraftConfirm",
+    "MixinCreativeCraftingStorage",
+    "MixinElinarMachineIdMigration"
   ],
   "client": [
     "MixinBqItemSelectionInput",
     "MixinBqQuestTextOverrides",
     "MixinBqNeiItemSearch",
+    "MixinRecipeInputUpdate",
     "MixinCustomRecipeNei",
+    "MixinSavedRecipeNei",
     "MixinEyeOfHarmonyNeiConditions",
     "MixinMegaAssemblyLineProjection",
-    "MixinDeepSeikoAssemblyLineProjection"
+    "MixinDeepSeikoAssemblyLineProjection",
+    "MixinInfusionMatrixSources",
+    "MixinInfusionMatrixProjection",
+    "MixinInfusionMatrixResearch",
+    "MixinInfusionSanctumProjection",
+    "MixinInfusionGtnlSources",
+    "MixinInfusionGtnlProjection",
+    "MixinInfusionNeiResearch",
+    "MixinInfusionNeiSavedRecipes"
   ],
   "injectors": {
     "defaultRequire": 1

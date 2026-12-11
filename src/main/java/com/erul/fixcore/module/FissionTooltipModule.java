@@ -3,7 +3,6 @@ package com.erul.fixcore.module;
 import com.erul.fixcore.FixKind;
 import com.erul.fixcore.FixModule;
 import com.erul.fixcore.Probe;
-import com.erul.fixcore.Version;
 
 /**
  * GregTech 5.09.54.265 removed {@code MultiblockTooltipBuilder.toolTipFinisher(EnumChatFormatting, int,
@@ -39,6 +38,6 @@ public class FissionTooltipModule implements FixModule {
 
     @Override
     public boolean applicable() {
-        return Probe.modLoaded("gregtech") && (!"B".equals(Version.BRANCH) || Probe.modLoaded("fissionevolved"));
+        return Probe.modLoaded("gregtech") && Probe.modLoaded("fissionevolved");
     }
 }

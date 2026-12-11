@@ -27,7 +27,11 @@ public final class EyeOfHarmonyConditions {
     }
 
     static NBTTagCompound key(GTRecipe preview) {
-        ItemStack trigger = recipe(preview).getRecipeTriggerItem();
+        return key(recipe(preview));
+    }
+
+    static NBTTagCompound key(EyeOfHarmonyRecipe recipe) {
+        ItemStack trigger = recipe.getRecipeTriggerItem();
         NBTTagCompound tag = new NBTTagCompound();
         tag.func_74778_a("trigger", RecipeDraft.itemId(trigger));
         tag.func_74768_a("damage", trigger.func_77960_j());
@@ -98,10 +102,15 @@ public final class EyeOfHarmonyConditions {
     }
 
     public static void addNeiLines(EyeOfHarmonyRecipe recipe, List<String> lines) {
-        Settings values = active.get(recipe);
+        Settings values = EditorClient.neiEyeConditions(recipe);
         if (values == null) return;
         if (values.dilation != null) lines.add("时间膨胀场 " + CommonValues.getLocalizedEohTierFancyNames(values.dilation));
         if (values.stabilisation != null) lines.add("稳定场 " + CommonValues.getLocalizedEohTierFancyNames(values.stabilisation));
+    }
+
+    public static long neiCompression(EyeOfHarmonyRecipe recipe, long original) {
+        Settings values = EditorClient.neiEyeConditions(recipe);
+        return values == null || values.compression == null ? original : values.compression;
     }
 
     static final class Settings {

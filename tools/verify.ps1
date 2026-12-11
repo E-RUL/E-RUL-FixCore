@@ -1,11 +1,10 @@
 ﻿# E-RUL FixCore - installation status report
 #
-#   powershell -File tools\verify.ps1                 # A (流程优化版)
-#   powershell -File tools\verify.ps1 -Branch B       # B (流程毁灭版)
+#   powershell -File tools\verify.ps1                 # B (流程毁灭版)
 #   powershell -File tools\verify.ps1 -Instance "..."
 
 param(
-    [ValidateSet('A', 'B')][string]$Branch = 'A',
+    [ValidateSet('B')][string]$Branch = 'B',
     [string]$Instance
 )
 
@@ -15,10 +14,8 @@ $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
 $mcRoot = 'E:\MC\.minecraft'
 
 if (-not $Instance) {
-    $Instance = switch ($Branch) {
-        'A' { 'E:\MC\.minecraft\versions\GT New Horizons 2.9.0' }
-        'B' { 'E:\mc游戏\.minecraft\versions\GTNH-2.9.0-B' }
-    }
+    $handoff = Get-Content -Raw -LiteralPath (Join-Path $root '..\接续\HANDOFF.json') -Encoding UTF8 | ConvertFrom-Json
+    $Instance = $handoff.instances.B.path
 }
 
 $mods = Join-Path $Instance 'mods'

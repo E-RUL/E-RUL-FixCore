@@ -131,6 +131,40 @@ final class AssemblyLineOverrides {
             fields.mDuration, fields.mEUt, alternatives);
     }
 
+    GTRecipe neiPreview(RecipeAssemblyLine source, RecipeDraft draft) {
+        RecipeAssemblyLine visual = draft == null ? source : preview(source, draft);
+        if (draft != null && draft.research != null) {
+            AssemblyResearch research = draft.research;
+            visual.mResearchItem = research.sample();
+            visual.mResearchTime = research.station
+                ? Math.max(1, GTUtility.safeInt(research.computation / research.computationRate)) : research.ticks;
+            visual.mResearchVoltage = research.voltage;
+        }
+        ItemStack[] outputs = { visual.mOutput };
+        ItemStack[] stick = { visual.newDataStickForNEI("Reads Research result", 0) };
+        GTRecipe result = new GTRecipe_WithAlt(false, visual.mInputs, outputs, stick, null, null, null, null,
+            visual.mFluidInputs, null, visual.mDuration, visual.mEUt, 0, visual.mOreDictAlt, null);
+        result.mFakeRecipe = true;
+        result.setRecipeCategory(RecipeMaps.assemblylineVisualRecipes.getDefaultRecipeCategory());
+        return result;
+    }
+
+    boolean ownsNeiRow(List<ItemStack> sticks, GTRecipe row) {
+        Object special = row.mSpecialItems;
+        if (special instanceof ItemStack) return sticks.stream().anyMatch(stack -> stack == special);
+        return special instanceof ItemStack[] && Arrays.stream((ItemStack[]) special)
+            .anyMatch(stack -> sticks.stream().anyMatch(owned -> owned == stack));
+    }
+
+    List<ItemStack> neiSticks(RecipeAssemblyLine source) { return displaySticks(source); }
+
+    RecipeAssemblyLine originalNeiSource(RecipeAssemblyLine source) {
+        Change change = applied.get(source);
+        if (change == null) return source;
+        return new RecipeAssemblyLine(change.researchItem, change.researchTime, change.researchVoltage,
+            change.inputs, change.fluids, change.output, change.ticks, change.eut, change.alternatives);
+    }
+
     void applyCustom(UUID id, RecipeDraft draft) {
         if (custom.containsKey(id)) throw new IllegalArgumentException("自定义装配线配方 ID 重复");
         validateCustom(id, draft);
@@ -429,7 +463,10 @@ final class AssemblyLineOverrides {
             RecipeAssemblyLine.sAssemblylineRecipes.remove(recipe);
             AssemblyLineUtils.findALRecipeByOutput(recipe.mOutput).remove(recipe);
             if (station != null) TecTechRecipeMaps.researchableALRecipeList.remove(station);
-            for (Visual visual : visuals) visual.map.getBackend().removeRecipe(visual.recipe);
+            for (Visual visual : visuals) {
+                visual.recipe.mEnabled = false;
+                visual.map.getBackend().removeRecipe(visual.recipe);
+            }
         }
     }
 
@@ -478,7 +515,8 @@ final class AssemblyLineOverrides {
         private void rewrite(ItemStack[] inputs, ItemStack[] outputs, FluidStack[] fluids, int ticks, int eut,
             ItemStack[][] alternatives, FluidStack[][] fluidAlternatives) {
             map.getBackend().removeRecipe(recipe);
-            recipe.setInputs(inputs).setOutputs(outputs).setFluidInputs(fluids).setDuration(ticks).setEUt(eut);
+            ((RecipeInputUpdate) recipe).erul$replaceInputs(inputs);
+            recipe.setOutputs(outputs).setFluidInputs(fluids).setDuration(ticks).setEUt(eut);
             recipe.mAltFluidInputs = fluidAlternatives;
             if (recipe instanceof GTRecipe_WithAlt) ((GTRecipe_WithAlt) recipe).mOreDictAlt = alternatives;
             try {

@@ -17,7 +17,7 @@ abstract class MixinEyeOfHarmonyNeiConditions {
     @ModifyExpressionValue(method = "format", at = @At(value = "INVOKE", target =
         "Ltectech/recipe/EyeOfHarmonyRecipe;getSpacetimeCasingTierRequired()J"))
     private long erulfixcore$showCompressionRequirement(long original, RecipeDisplayInfo display) {
-        return EyeOfHarmonyConditions.compression((EyeOfHarmonyRecipe) display.recipe.mSpecialItems, original);
+        return EyeOfHarmonyConditions.neiCompression((EyeOfHarmonyRecipe) display.recipe.mSpecialItems, original);
     }
 
     @Inject(method = "format", at = @At("RETURN"))

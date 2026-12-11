@@ -1,6 +1,6 @@
-﻿# E-RUL FixCore - install one branch jar into its instance.
+﻿# E-RUL FixCore - install the B jar into its instance.
 param(
-    [ValidateSet('A', 'B')][string]$Branch = 'A',
+    [ValidateSet('B')][string]$Branch = 'B',
     [string]$Instance
 )
 
@@ -11,7 +11,7 @@ $state = if (Test-Path -LiteralPath $handoff) {
     Get-Content -LiteralPath $handoff -Raw -Encoding UTF8 | ConvertFrom-Json
 }
 if (-not $Instance) {
-    $Instance = $state.instances.$Branch.path
+    $Instance = $state.instances.B.path
     if (-not $Instance) { throw 'Pass -Instance when HANDOFF.json is unavailable.' }
 }
 $Instance = (Resolve-Path -LiteralPath $Instance).Path
@@ -28,12 +28,9 @@ if ($expectedHash -notmatch '^[a-fA-F0-9]{64}$' -or
 
 $mods = Join-Path $Instance 'mods'
 if (-not (Test-Path -LiteralPath $mods -PathType Container)) { throw "not an instance (no mods dir): $Instance" }
-$otherBranch = if ($Branch -eq 'A') { 'B' } else { 'A' }
-$otherPath = $state.instances.$otherBranch.path
-$knownTarget = @($state.instances.$Branch.path)
-if ($Branch -eq 'B') { $knownTarget += $state.instances.B_2_9_0_rollback.path }
-if ($Instance -eq $otherPath -or ($Branch -eq 'A' -and $Instance -eq $state.instances.B_2_9_0_rollback.path)) {
-    throw "Wrong FixCore branch for $Instance"
+$knownTarget = @($state.instances.B.path)
+if ($Instance -eq $state.archived.instances.A.path -or $Instance -eq $state.instances.A.path) {
+    throw "The retired A instance is not an install target: $Instance"
 }
 $processPath = [regex]::Escape($Instance.Replace('\', '/'))
 $game = Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction Stop |

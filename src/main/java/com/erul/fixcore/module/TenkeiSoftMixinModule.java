@@ -36,11 +36,6 @@ public class TenkeiSoftMixinModule implements FixModule {
     }
 
     @Override
-    public String[] branches() {
-        return new String[] { "B" };
-    }
-
-    @Override
     public boolean applicable() {
         return Probe.modLoaded("tenkeitech") && Probe.modLoaded("apeiron");
     }

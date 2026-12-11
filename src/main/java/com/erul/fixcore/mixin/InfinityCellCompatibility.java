@@ -1,6 +1,5 @@
 package com.erul.fixcore.mixin;
 
-import com.erul.fixcore.Version;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.launchwrapper.Launch;
@@ -30,25 +29,22 @@ public final class InfinityCellCompatibility implements IMixinConfigPlugin {
     @Override public void onLoad(String pkg) {}
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
-        boolean branchB = "B".equals(Version.BRANCH);
-        if (mixin.endsWith(".MixinTooltipTileNbt") || mixin.endsWith(".MixinMultiblockTooltipNbt")
-            || mixin.endsWith(".MixinMultiblockGuiFluidPreview")) {
-            return branchB;
-        }
-        if (mixin.endsWith(".MixinCropBreederMutations") || mixin.endsWith(".MixinCropBreederNei")) {
-            return branchB;
+        if (mixin.contains(".MixinCreativeCraft") || mixin.endsWith(".CreativeFastJobAccess")
+            || mixin.endsWith(".MixinSavedRecipeNei") || mixin.contains(".MixinInfusion")
+            || mixin.endsWith(".MixinElinarMachineIdMigration")) {
+            return Launch.classLoader.getResource(target.replace('.', '/') + ".class") != null;
         }
         if (GtnlStorageBusCompatibility.TARGET.equals(target)) {
-            return branchB && GtnlStorageBusCompatibility.needsPatch();
+            return GtnlStorageBusCompatibility.needsPatch();
         }
-        if (branchB && (TARGET.equals(target) || mixin.endsWith(".MixinPumpQueueParallel")
-            || mixin.endsWith(".MixinGtnlRecipeChances"))) {
+        if (TARGET.equals(target) || mixin.endsWith(".MixinPumpQueueParallel")
+            || mixin.endsWith(".MixinGtnlRecipeChances")) {
             return Launch.classLoader.getResource("mixins.apeiron.json") != null;
         }
-        if (branchB && mixin.endsWith(".MixinMultiblockTooltipBuilder")) {
+        if (mixin.endsWith(".MixinMultiblockTooltipBuilder")) {
             return Launch.classLoader.getResource("com/shenfnx/fissionevolved/MTEFissionReactor.class") != null;
         }
-        return !mixin.endsWith("AssemblyLineProjection") || branchB;
+        return true;
     }
     @Override public void acceptTargets(Set<String> own, Set<String> other) {}
     @Override public List<String> getMixins() { return null; }
