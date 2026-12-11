@@ -15,6 +15,8 @@ E-RUL FixCore 为 **GTNH2.9.2流程毁灭**提供模组兼容修复和中文工�
 
 保存后可在 NEI 查看配方预览。在单人世界执行 `/erulapplyrecipes` 将改动应用到机器，或在下次进入世界时加载。
 
+如需将生物实验室和 GTNL 大型生物实验室的配方产出统一设为 100%，在实例的 `config/` 下创建 `erul-biolab-guaranteed-outputs.flag`，再进入单人世界。该选项保留输入、产量、耗时和已有配方覆盖。
+
 ## 安装
 
 退出游戏后，把 `E-RUL-FixCore-<版本>-B.jar` 放入流程毁灭实例的 `mods/`。更新时先把旧核心 jar 移到 `mods/` 外，再放入新版。每个实例只保留一个活动的 FixCore jar。

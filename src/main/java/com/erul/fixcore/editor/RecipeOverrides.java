@@ -39,7 +39,9 @@ public final class RecipeOverrides {
     private final Map<GTRecipe, AppliedRecipe> applied = new IdentityHashMap<>();
     private final Map<UUID, GTRecipe> custom = new LinkedHashMap<>();
     private final AssemblyLineOverrides assemblyLine = new AssemblyLineOverrides();
+    private final Map<GTRecipe, BioLabOutput> bioLabOutputs = new IdentityHashMap<>();
     private final Path file;
+    private final Path guaranteedBioLabOutputs;
     private NBTTagList entries = new NBTTagList();
     private NBTTagList startupEntries;
     private boolean worldLoaded;
@@ -49,6 +51,7 @@ public final class RecipeOverrides {
 
     public RecipeOverrides(Path configDirectory) {
         this.file = configDirectory.resolve("erul-recipe-overrides.dat");
+        this.guaranteedBioLabOutputs = configDirectory.resolve("erul-biolab-guaranteed-outputs.flag");
     }
 
     public synchronized void load() {
@@ -76,7 +79,9 @@ public final class RecipeOverrides {
         loadEntries(false);
         boolean breedingChanged = loadBreeding();
         boolean eyeChanged = loadEyeConditions();
+        applyBioLabOutputChances();
         if (!applied.isEmpty() || !custom.isEmpty() || assemblyChanged || breedingChanged || eyeChanged
+            || !bioLabOutputs.isEmpty()
             || entries != startupEntries) {
             GTMod.proxy.reloadNEICache();
         }
@@ -183,8 +188,14 @@ public final class RecipeOverrides {
         worldLoaded = false;
         boolean breedingChanged = Loader.isModLoaded("cropsnh") && CropBreedingOverrides.loaded();
         boolean eyeChanged = EyeOfHarmonyConditions.loaded();
+        boolean bioLabChanged = !bioLabOutputs.isEmpty();
+        bioLabOutputs.forEach((recipe, original) -> {
+            recipe.mOutputChances = original.items;
+            recipe.mFluidOutputChances = original.fluids;
+        });
+        bioLabOutputs.clear();
         if (!previewsWereVisible && applied.isEmpty() && custom.isEmpty() && !assemblyLine.hasChanges()
-            && !breedingChanged && !eyeChanged) return;
+            && !breedingChanged && !eyeChanged && !bioLabChanged) return;
         for (GTRecipe recipe : custom.values()) {
             recipe.mEnabled = false;
             recipe.getRecipeCategory().recipeMap.getBackend().removeRecipe(recipe);
@@ -201,6 +212,39 @@ public final class RecipeOverrides {
         if (breedingChanged) CropBreedingOverrides.apply(Collections.emptyMap());
         if (eyeChanged) EyeOfHarmonyConditions.apply(Collections.emptyMap());
         GTMod.proxy.reloadNEICache();
+    }
+
+    private void applyBioLabOutputChances() {
+        if (!Files.isRegularFile(guaranteedBioLabOutputs)) return;
+        for (String name : new String[] { "bw.recipe.biolab", "gtnl.recipe.large_bio_lab" }) {
+            RecipeMap<?> map = RecipeMap.ALL_RECIPE_MAPS.get(name);
+            if (map == null) continue;
+            int changed = 0;
+            for (GTRecipe recipe : map.getAllRecipes()) {
+                if (!recipe.mEnabled || recipe.mFakeRecipe || bioLabOutputs.containsKey(recipe)
+                    || (recipe.mOutputChances == null && recipe.mFluidOutputChances == null)) continue;
+                NBTTagCompound key = RecipeDraft.supported(map, recipe) ? snapshot(recipe) : null;
+                bioLabOutputs.put(recipe, new BioLabOutput(key, recipe.mOutputChances,
+                    recipe.mFluidOutputChances));
+                recipe.mOutputChances = null;
+                recipe.mFluidOutputChances = null;
+                changed++;
+            }
+            LOG.info("Applied guaranteed BioLab outputs to {} of {} recipes in {}", changed,
+                map.getAllRecipes().size(), name);
+        }
+    }
+
+    private static final class BioLabOutput {
+        final NBTTagCompound key;
+        final int[] items;
+        final int[] fluids;
+
+        BioLabOutput(NBTTagCompound key, int[] items, int[] fluids) {
+            this.key = key;
+            this.items = items;
+            this.fluids = fluids;
+        }
     }
 
     private boolean loadEyeConditions() {
@@ -692,7 +736,12 @@ public final class RecipeOverrides {
 
     private NBTTagCompound key(GTRecipe recipe) {
         AppliedRecipe state = applied.get(recipe);
-        return state == null ? snapshot(recipe) : state.key;
+        return state == null ? originalSnapshot(recipe) : state.key;
+    }
+
+    private NBTTagCompound originalSnapshot(GTRecipe recipe) {
+        BioLabOutput before = bioLabOutputs.get(recipe);
+        return before == null || before.key == null ? snapshot(recipe) : before.key;
     }
 
     private static NBTTagCompound snapshot(GTRecipe recipe) {
@@ -723,7 +772,7 @@ public final class RecipeOverrides {
             if (applied.containsKey(recipe) || !RecipeDraft.supported(map, recipe)
                 || recipe.mDuration != fields.func_74762_e("ticks") || recipe.mEUt != fields.func_74762_e("eut")
                 || recipe.mSpecialValue != key.func_74762_e("special")) continue;
-            if (!snapshot(recipe).equals(key)) continue;
+            if (!originalSnapshot(recipe).equals(key)) continue;
             if (match != null) throw new IllegalStateException("找到多条相同的原配方，无法唯一定位");
             match = recipe;
         }
