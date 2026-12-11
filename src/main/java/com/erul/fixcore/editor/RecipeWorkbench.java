@@ -963,19 +963,20 @@ final class RecipeWorkbench extends GuiContainer
             Math.max(ui.maxItemOutputs, draft.itemOutputs.size()), Math.max(ui.maxFluidInputs, draft.fluidInputs.size()),
             Math.max(ui.maxFluidOutputs, draft.fluidOutputs.size())};
         if (map == RecipeMaps.assemblylineVisualRecipes && numberY - slotTop >= 76
-            && counts[0] <= 16 && counts[1] <= 1 && counts[2] <= 4 && counts[3] == 0) {
+            && draft.itemInputs.size() <= 16 && draft.itemOutputs.size() <= 1
+            && draft.fluidInputs.size() <= 4 && draft.fluidOutputs.isEmpty()) {
             assemblyLayout = true;
             nativeLayout = false;
             slotPages = 1;
             int left = (width - 154) / 2;
             int top = assemblySlotTop();
-            for (int i = 0; i < counts[0]; i++) {
+            for (int i = 0; i < 16; i++) {
                 slots.add(new GhostSlot(Group.ITEM_IN, i, left + i % 4 * 18, top + i / 4 * 18));
             }
-            for (int i = 0; i < counts[2]; i++) {
+            for (int i = 0; i < 4; i++) {
                 slots.add(new GhostSlot(Group.FLUID_IN, i, left + 76, top + i * 18));
             }
-            if (counts[1] == 1) slots.add(new GhostSlot(Group.ITEM_OUT, 0, left + 136, top + 27));
+            slots.add(new GhostSlot(Group.ITEM_OUT, 0, left + 136, top + 27));
             return;
         }
         if (draft.breeding != null) counts[0] = CropBreedingOverrides.inputSlots(draft);
