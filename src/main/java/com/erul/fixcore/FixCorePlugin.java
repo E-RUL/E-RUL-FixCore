@@ -1,6 +1,6 @@
 package com.erul.fixcore;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,13 +18,33 @@ public class FixCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
 
     @Override
     public List<String> getMixins(Set<String> loadedCoreMods) {
-        return loadedCoreMods.contains("club.heiqi.qz_miner.mixins.QzMinerEarlyMixinLoader")
-                ? Collections.singletonList("MixinQzMinerServerTick") : Collections.emptyList();
+        List<String> names = new ArrayList<>();
+        names.add("MixinBlockStacking");
+        names.add("MixinDroppedBlockStacking");
+        names.add("MixinHaloDrops");
+        names.add("HaloLivingAccess");
+        names.add("HaloPotionAccess");
+        names.add("HaloDropAccess");
+        names.add("HaloBlockDrops");
+        names.add("MixinHaloNoAggro");
+        names.add("MixinHaloLegacyNoAggro");
+        names.add("MixinHaloServerReach");
+        names.add("MixinHaloContainerReach");
+        names.add("MixinHaloHandHarvest");
+        names.add("MixinHaloVirtualHand");
+        if (cpw.mods.fml.relauncher.FMLLaunchHandler.side().isClient()) {
+            names.add("MixinHaloVertical");
+            names.add("MixinHaloBlockReach");
+        }
+        if (loadedCoreMods.contains("club.heiqi.qz_miner.mixins.QzMinerEarlyMixinLoader")) {
+            names.add("MixinQzMinerServerTick");
+        }
+        return names;
     }
 
     @Override
     public String[] getASMTransformerClass() {
-        return new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer" };
+        return new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer", "com.erul.fixcore.HaloTransformer" };
     }
 
     @Override

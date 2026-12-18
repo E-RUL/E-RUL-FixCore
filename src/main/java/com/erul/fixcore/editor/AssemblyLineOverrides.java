@@ -45,16 +45,25 @@ final class AssemblyLineOverrides {
     }
 
     RecipeAssemblyLine find(NBTTagCompound key) {
-        RecipeAssemblyLine result = null;
-        int hash = key.func_74762_e("hash");
+        RecipeMatch<RecipeAssemblyLine> match = new RecipeMatch<>(key);
+        int eut = key.func_74775_l("recipe").func_74762_e("eut");
         for (RecipeAssemblyLine recipe : RecipeAssemblyLine.sAssemblylineRecipes) {
-            if (!supported(recipe) || applied.containsKey(recipe) || recipe.getPersistentHash() != hash
-                || !snapshot(recipe).equals(key)) continue;
-            if (result != null) throw new IllegalStateException("找到多条相同的原装配线配方，无法唯一定位");
-            result = recipe;
+            Change state = applied.get(recipe);
+            if ((state == null ? recipe.mEUt : state.eut) != eut || !supported(recipe) || isCustom(recipe)) continue;
+            match.consider(recipe, key(recipe));
         }
-        if (result == null) throw new IllegalStateException("找不到原装配线配方，可能已被其他版本修改");
+        RecipeAssemblyLine result = match.result();
+        if (applied.containsKey(result)) throw new IllegalStateException("原装配线配方已被另一条记录修改");
         return result;
+    }
+
+    RecipeDraft savedDraft(NBTTagCompound entry, RecipeAssemblyLine recipe) {
+        RecipeDraft draft = RecipeDraft.fromTag(entry.func_74775_l("draft"));
+        if (recipe != null && entry.func_150297_b("base", 10)) {
+            Change change = applied.get(recipe);
+            draft.inheritDuration(entry.func_74775_l("base"), change == null ? recipe.mDuration : change.ticks);
+        }
+        return draft;
     }
 
     RecipeAssemblyLine liveRecipe(NBTTagCompound key) {
@@ -231,6 +240,7 @@ final class AssemblyLineOverrides {
 
     void apply(NBTTagCompound key, RecipeDraft draft) {
         RecipeAssemblyLine recipe = find(key);
+        draft.inheritDuration(key, recipe.mDuration);
         GTRecipe fields = prepare(draft);
         validateResearch(recipe, fields.mOutputs[0], draft.research);
         Change change = new Change(recipe, key);

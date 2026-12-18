@@ -381,14 +381,14 @@ final class InfusionWorkbench extends WorkbenchScreen {
         addPanel(slot);
     }
 
-    ItemStack stackAt(int x, int y) {
+    @Override ItemStack stackAt(int x, int y) {
         for (InfusionSlot slot : slots) {
             if (slot.getTransform().contains(x, y)) return slot.stack;
         }
         return null;
     }
 
-    boolean clearSlot(int x, int y) {
+    @Override boolean clearSlot(int x, int y) {
         for (InfusionSlot slot : slots) {
             if (slot.clear != null && slot.getTransform().contains(x, y)) {
                 if (pending == null && slot.stack != null) {

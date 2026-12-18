@@ -39,6 +39,8 @@ public class WorkbenchScreen extends GuiScreenCanvas {
  final GuiScreen presentedScreen() { return host == null ? this : host; }
 
  GuiRectangle neiFrame(int width, int height) { return null; }
+ ItemStack stackAt(int x, int y) { return null; }
+ boolean clearSlot(int x, int y) { return false; }
 
  final void dropTarget(GuiRectangle rect, Consumer<ItemStack> accept) {
      dropTargets.add(new DropTarget(rect, accept));

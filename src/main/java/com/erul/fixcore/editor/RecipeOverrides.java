@@ -32,7 +32,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import tectech.recipe.EyeOfHarmonyRecipe;
 
-/** Stores instance overrides and applies them after the integrated server registers its recipes. */
+/** Stores instance overrides and applies them after the base recipes have registered. */
 public final class RecipeOverrides {
     private static final Logger LOG = LogManager.getLogger("erulfixcore");
     private static final long MAX_NBT = 16L * 1024 * 1024;
@@ -48,10 +48,23 @@ public final class RecipeOverrides {
     private RecipeReloadReport reloadReport;
     private String fileError;
     private int skipped;
+    private String firstSkipped;
 
     public RecipeOverrides(Path configDirectory) {
         this.file = configDirectory.resolve("erul-recipe-overrides.dat");
         this.guaranteedBioLabOutputs = configDirectory.resolve("erul-biolab-guaranteed-outputs.flag");
+    }
+
+    synchronized boolean readable() { return fileError == null; }
+
+    synchronized String skippedSummary() {
+        if (skipped == 0) return "";
+        return "机器配方 " + skipped + " 条" + (firstSkipped == null ? "" : "（" + firstSkipped + "）");
+    }
+
+    synchronized void reset() {
+        unload();
+        startupEntries = null;
     }
 
     public synchronized void load() {
@@ -60,6 +73,7 @@ public final class RecipeOverrides {
             startupEntries = entries;
         }
         skipped = 0;
+        firstSkipped = null;
         worldLoaded = true;
         loadEntries(true);
         boolean assemblyChanged = assemblyLine.hasChanges();
@@ -171,12 +185,14 @@ public final class RecipeOverrides {
                 }
                 NBTTagCompound key = entry.func_74775_l("base");
                 GTRecipe original = findOriginal(map, key);
+                draft.inheritDuration(key, original.mDuration);
                 GTRecipe replacement = prepare(map, original, draft);
                 Map<RecipeCondition, Integer> conditions = RecipeCondition.resolve(map, original, draft.conditions);
                 applied.put(original, update(map, original, replacement, conditions, key));
                 LOG.info("Applied E-RUL recipe override in {}", name);
             } catch (RuntimeException | LinkageError failure) {
                 skipped++;
+                if (firstSkipped == null) firstSkipped = "#" + i + " " + name.substring(0, Math.min(80, name.length()));
                 LOG.warn("Skipped E-RUL recipe override {} in {}: {}", i, name, failure.toString());
                 if (reloadReport != null) reloadReport.failure(RecipeReloadReport.label(entry, false), failure);
             }
@@ -324,7 +340,16 @@ public final class RecipeOverrides {
 
     synchronized RecipeDraft draft(RecipeMap<?> map, GTRecipe recipe) {
         NBTTagCompound entry = entry(map, key(recipe));
-        return entry == null ? RecipeDraft.fromRecipe(recipe) : RecipeDraft.fromTag(entry.func_74775_l("draft"));
+        return entry == null ? RecipeDraft.fromRecipe(recipe) : savedDraft(entry, recipe);
+    }
+
+    private RecipeDraft savedDraft(NBTTagCompound entry, GTRecipe recipe) {
+        RecipeDraft draft = RecipeDraft.fromTag(entry.func_74775_l("draft"));
+        if (recipe != null && entry.func_150297_b("base", 10)) {
+            AppliedRecipe state = applied.get(recipe);
+            draft.inheritDuration(entry.func_74775_l("base"), state == null ? recipe.mDuration : state.original.mDuration);
+        }
+        return draft;
     }
 
     synchronized Map<RecipeCondition, Integer> conditions(RecipeMap<?> map, GTRecipe recipe) {
@@ -372,7 +397,7 @@ public final class RecipeOverrides {
     synchronized RecipeDraft draft(RecipeAssemblyLine recipe) {
         NBTTagCompound entry = entry(RecipeMaps.assemblylineVisualRecipes, assemblyLine.key(recipe));
         RecipeDraft result = entry == null ? RecipeDraft.fromAssemblyLine(recipe)
-            : RecipeDraft.fromTag(entry.func_74775_l("draft"));
+            : assemblyLine.savedDraft(entry, recipe);
         if (result.research == null) result.research = assemblyLine.research(recipe);
         return result;
     }
@@ -472,7 +497,7 @@ public final class RecipeOverrides {
                     ? custom.get(UUID.fromString(entry.func_74779_i("custom")))
                     : liveOriginal(map, entry.func_74775_l("base"));
                 if ((live != null && replaced.contains(live)) || (customId != null && matchesCustom(map, customId, entry))) continue;
-                planned.add(RecipeDraft.fromTag(entry.func_74775_l("draft")).replacement(map,
+                planned.add(savedDraft(entry, live).replacement(map,
                     entry.func_150297_b("custom", 8) ? null : live));
                 if (live != null) replaced.add(live);
             } catch (IllegalArgumentException | IllegalStateException stale) {
@@ -502,7 +527,7 @@ public final class RecipeOverrides {
                     : assemblyLine.liveRecipe(entry.func_74775_l("base"));
                 if (value != null && ((live != null && live == editing)
                     || (customId != null && matchesCustom(map, customId, entry)))) continue;
-                planned.add(assemblyLine.preview(live, RecipeDraft.fromTag(entry.func_74775_l("draft"))));
+                planned.add(assemblyLine.preview(live, assemblyLine.savedDraft(entry, live)));
                 pool.remove(live);
             } catch (IllegalArgumentException | IllegalStateException stale) {
                 // A stale entry is already reported during load.
@@ -578,14 +603,14 @@ public final class RecipeOverrides {
             NBTTagCompound stored = entries.func_150305_b(i);
             if (!map.unlocalizedName.equals(stored.func_74779_i("map"))) continue;
             try {
-                RecipeDraft saved = RecipeDraft.fromTag(stored.func_74775_l("draft"));
                 if (stored.func_150297_b("custom", 8)) {
                     GTRecipe live = custom.get(UUID.fromString(stored.func_74779_i("custom")));
-                    GTRecipe preview = saved.replacement(map, null);
+                    GTRecipe preview = savedDraft(stored, null).replacement(map, null);
                     if (live != null) previews.put(live, preview);
                     else if (category == preview.getRecipeCategory()) additions.add(preview);
                 } else {
                     GTRecipe live = liveOriginal(map, stored.func_74775_l("base"));
+                    RecipeDraft saved = savedDraft(stored, live);
                     GTRecipe preview = RecipeNeiPreview.copy(live, saved.replacement(map, live));
                     AppliedRecipe active = applied.get(live);
                     if (active != null) active.conditions.forEach((condition, value) -> condition.apply(preview, value));
@@ -618,7 +643,7 @@ public final class RecipeOverrides {
                     : assemblyLine.liveRecipe(row.func_74775_l("base"));
                 GTRecipe preview = null;
                 if (saved != null) {
-                    preview = assemblyLine.neiPreview(live, RecipeDraft.fromTag(saved.func_74775_l("draft")));
+                    preview = assemblyLine.neiPreview(live, assemblyLine.savedDraft(saved, live));
                 } else if (!custom) {
                     preview = assemblyLine.neiPreview(assemblyLine.originalNeiSource(live), null);
                 }
@@ -766,18 +791,18 @@ public final class RecipeOverrides {
     }
 
     private GTRecipe findOriginal(RecipeMap<?> map, NBTTagCompound key) {
-        GTRecipe match = null;
+        RecipeMatch<GTRecipe> match = new RecipeMatch<>(key);
         NBTTagCompound fields = key.func_74775_l("recipe");
         for (GTRecipe recipe : map.getAllRecipes()) {
-            if (applied.containsKey(recipe) || !RecipeDraft.supported(map, recipe)
-                || recipe.mDuration != fields.func_74762_e("ticks") || recipe.mEUt != fields.func_74762_e("eut")
-                || recipe.mSpecialValue != key.func_74762_e("special")) continue;
-            if (!originalSnapshot(recipe).equals(key)) continue;
-            if (match != null) throw new IllegalStateException("找到多条相同的原配方，无法唯一定位");
-            match = recipe;
+            AppliedRecipe state = applied.get(recipe);
+            GTRecipe original = state == null ? recipe : state.original;
+            if (original.mEUt != fields.func_74762_e("eut") || original.mSpecialValue != key.func_74762_e("special")
+                || !RecipeDraft.supported(map, recipe) || custom.containsValue(recipe)) continue;
+            match.consider(recipe, key(recipe));
         }
-        if (match == null) throw new IllegalStateException("找不到原配方，可能已被其他版本修改");
-        return match;
+        GTRecipe result = match.result();
+        if (applied.containsKey(result)) throw new IllegalStateException("原配方已被另一条记录修改");
+        return result;
     }
 
     private static GTRecipe prepare(RecipeMap<?> map, GTRecipe original, RecipeDraft draft) {

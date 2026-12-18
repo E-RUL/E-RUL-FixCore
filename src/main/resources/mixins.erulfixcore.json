@@ -5,6 +5,13 @@
   "package": "com.erul.fixcore.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
+    "MixinHaloMachineEnergy",
+    "MixinHaloMultiEnergy",
+    "MixinHaloResearch",
+    "MixinHaloAssembly",
+    "MixinHaloWarp",
+    "MixinHaloWarpTheory",
+    "MixinBqStarterChest",
     "MixinGtnlRecipeChances",
     "MixinGtnlUniversalStorageBus",
     "MixinTooltipTileNbt",
@@ -19,16 +26,10 @@
     "CreativeFastJobAccess",
     "MixinCreativeCraftConfirm",
     "MixinCreativeCraftingStorage",
-    "MixinElinarMachineIdMigration"
-  ],
-  "client": [
-    "MixinBqItemSelectionInput",
-    "MixinBqQuestTextOverrides",
-    "MixinBqNeiItemSearch",
+    "MixinElinarMachineIdMigration",
+    "SuperAssemblyPatternSlotAccess",
+    "MixinSuperAssemblyLine",
     "MixinRecipeInputUpdate",
-    "MixinCustomRecipeNei",
-    "MixinSavedRecipeNei",
-    "MixinEyeOfHarmonyNeiConditions",
     "MixinMegaAssemblyLineProjection",
     "MixinDeepSeikoAssemblyLineProjection",
     "MixinInfusionMatrixSources",
@@ -36,7 +37,19 @@
     "MixinInfusionMatrixResearch",
     "MixinInfusionSanctumProjection",
     "MixinInfusionGtnlSources",
-    "MixinInfusionGtnlProjection",
+    "MixinInfusionGtnlProjection"
+  ],
+  "server": [
+    "MixinWtctBlockPicker"
+  ],
+  "client": [
+    "MixinBqItemSelectionInput",
+    "MixinBqQuestTextOverrides",
+    "MixinBqNeiItemSearch",
+    "MixinCustomRecipeNei",
+    "MixinSavedRecipeNei",
+    "MixinCraftingRecipeNei",
+    "MixinEyeOfHarmonyNeiConditions",
     "MixinInfusionNeiResearch",
     "MixinInfusionNeiSavedRecipes"
   ],

@@ -65,8 +65,7 @@ final class QuestNeiScreen extends GuiContainer implements IGuiClientSide, IGuiH
         GuiContainerManager.addInputHandler(new DropOnRelease());
         GuiContainerManager.addObjectHandler(new IContainerObjectHandler() {
             @Override public ItemStack getStackUnderMouse(GuiContainer gui, int x, int y) {
-                InfusionWorkbench infusion = infusion(gui);
-                return infusion == null ? null : infusion.stackAt(x, y);
+                return gui instanceof QuestNeiScreen ? ((QuestNeiScreen) gui).content.stackAt(x, y) : null;
             }
             @Override public boolean shouldShowTooltip(GuiContainer gui) { return true; }
             @Override public boolean objectUnderMouse(GuiContainer gui, int x, int y) { return false; }
@@ -74,12 +73,6 @@ final class QuestNeiScreen extends GuiContainer implements IGuiClientSide, IGuiH
             @Override public void refresh(GuiContainer gui) {}
             @Override public void load(GuiContainer gui) {}
         });
-    }
-
-    private static InfusionWorkbench infusion(GuiContainer gui) {
-        if (!(gui instanceof QuestNeiScreen)) return null;
-        WorkbenchScreen workbench = ((QuestNeiScreen) gui).content;
-        return workbench instanceof InfusionWorkbench ? (InfusionWorkbench) workbench : null;
     }
 
     @Override public void func_73866_w_() {
@@ -114,8 +107,7 @@ final class QuestNeiScreen extends GuiContainer implements IGuiClientSide, IGuiH
     }
 
     @Override protected void func_73864_a(int x, int y, int button) {
-        InfusionWorkbench infusion = infusion(this);
-        if (button == 1 && infusion != null && infusion.clearSlot(x, y)) return;
+        if (button == 1 && content.clearSlot(x, y)) return;
         // NEI injects its input callbacks into GuiContainer's implementations.
         if (!GuiContainerManager.getManager(this).mouseClicked(x, y, button)) {
             content.onMouseClick(x, y, button);

@@ -45,6 +45,18 @@ final class InfusionOverrides {
         file = dir.resolve("erul-infusion-overrides.dat");
     }
 
+    synchronized boolean readable() { return !unreadable; }
+
+    synchronized int skipped() {
+        return startupEntries == null ? 0 : startupEntries.size() - active.size();
+    }
+
+    synchronized void reset() {
+        unload();
+        startupEntries = null;
+        entries.clear();
+    }
+
     synchronized void load() {
         unload();
         if (startupEntries == null) {
@@ -75,7 +87,7 @@ final class InfusionOverrides {
                 LOG.warn("Could not show saved infusion recipe {}", entry.getKey(), error);
             }
         }
-        if (skipped != 0) notice = skipped + " 条注魔配方未加载，详情见日志";
+        if (!unreadable) notice = skipped == 0 ? "" : skipped + " 条注魔配方未加载，详情见日志";
         if (!entries.isEmpty() || !active.isEmpty()) GTMod.proxy.reloadNEICache();
     }
 

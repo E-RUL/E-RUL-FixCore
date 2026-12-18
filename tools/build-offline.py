@@ -76,6 +76,11 @@ def main():
             archive.writestr("META-INF/MANIFEST.MF", (resources / "MANIFEST.MF").read_text("utf-8").replace("\n", "\r\n"))
             metadata = (resources / "mcmod.info").read_text("utf-8")
             archive.writestr("mcmod.info", metadata.replace("@VERSION@", version))
+            archive.write(root / "LICENSE", "META-INF/erulfixcore/LICENSE")
+            archive.write(root / "NOTICE.md", "META-INF/erulfixcore/NOTICE.md")
+            archive.write(resources / "THIRD_PARTY_NOTICES.md", "META-INF/erulfixcore/THIRD_PARTY_NOTICES.md")
+            for path in sorted((resources / "LICENSES").glob("*.txt")):
+                archive.write(path, "META-INF/erulfixcore/LICENSES/" + path.name)
             for path in sorted(resources.glob("mixins.*.json")):
                 archive.write(path, path.name)
             for path in sorted((resources / "assets").rglob("*")):

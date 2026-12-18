@@ -235,6 +235,11 @@ final class RecipeDraft {
         return tag;
     }
 
+    // An override of amounts or outputs must inherit the current pack's duration.
+    void inheritDuration(NBTTagCompound key, int currentTicks) {
+        if (ticks == key.func_74775_l("recipe").func_74762_e("ticks")) ticks = currentTicks;
+    }
+
     static RecipeDraft fromTag(NBTTagCompound data) {
         RecipeDraft draft = new RecipeDraft();
         draft.ticks = data.func_74762_e("ticks");
