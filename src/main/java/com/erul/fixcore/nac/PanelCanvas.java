@@ -135,9 +135,6 @@ final class PanelCanvas {
         g.rotate(Math.toRadians(angle),x,y);
         g.draw(new Ellipse2D.Double(x-a,y-b,a*2,b*2));g.setTransform(old);
     }
-    private void star(double x,double y,double r) {
-        g.fill(path(x,y-r,x+1,y-1,x+r,y,x+1,y+1,x,y+r,x-1,y+1,x-r,y,x-1,y-1));
-    }
     private void mark(double x,double y,double scale) {
         AffineTransform old=g.getTransform();g.translate(x,y);g.scale(scale,scale);g.translate(-24,-24);
         pen(INK,3.1);
@@ -145,39 +142,6 @@ final class PanelCanvas {
         line(33,30,24,45,18,35);line(14,28,6,14,18,14);line(25,14,42,14,36,24);
         pen(FOIL,1.9);line(2,24,18,24,22,18,26,18,30,24,46,24);line(18,24,22,30,26,30,30,24);
         pen(RED,1);g.fill(path(24,18,27.5,24,24,30,20.5,24));g.setTransform(old);
-    }
-    private void wire() {
-        pen(0xb28a45,1.05);
-        line(-48,-27,48,-27,0,55,-48,-27);line(-48,27,48,27,0,-55,-48,27);
-        line(0,-55,48,-27,48,27,0,55,-48,27,-48,-27,0,-55);
-        pen(0xc4a463,.8);line(0,-55,24,-14,48,-27,24,14,48,27,0,27,0,55,-24,14,-48,27,-24,-14,-48,-27,0,-27,0,-55);
-        line(-48,-27,48,27);line(48,-27,-48,27);line(0,-55,0,55);
-    }
-    static void rotatingWire(Graphics2D g) {
-        g.translate(60,60);
-        Area ring=new Area(new Rectangle2D.Double(-60,-60,120,120));
-        ring.subtract(new Area(new Ellipse2D.Double(-18,-18,36,36)));
-        g.clip(ring);
-        new PanelCanvas(g).wire();
-    }
-    private void orbit(double x,double y,double scale) {
-        AffineTransform old=g.getTransform();g.translate(x,y);g.scale(scale,scale);
-        pen(0xd9c29b,.85);
-        for(int i=0;i<129;i++) {
-            double a=(i*157%341)-170,b=(i*i*19%181)-90;
-            if(i%17==0) star(a,b,6); else fill(0xd7b677,a,b,1.3,1.3);
-        }
-        line(-176,-65,-138,-32,-117,-44,-93,22,-145,13,-176,35);
-        line(67,56,131,26,103,2,85,-43,109,-67,174,-40);
-        ellipse(0,0,99,99,0);ellipse(0,0,81,81,0);ellipse(0,0,57,57,0);
-        for(int i=0;i<72;i++) {line(0,-78,0,i%6==0?-71:-75);g.rotate(Math.PI/36);}
-        ellipse(0,0,44,94,32);pen(0xb4aca0,.9);ellipse(0,0,130,45,27);
-        pen(0xb28a45,1.05);ellipse(0,0,155,35,-19);
-        pen(0xc4a463,.8);
-        ellipse(0,0,27,27,0);g.setColor(new Color(0xfffcf4));g.fillOval(-17,-17,34,34);
-        pen(FOIL,1.1);ellipse(0,0,17,17,0);line(-24,0,24,0);line(0,-24,0,24);
-        pen(RED,1);g.fill(path(0,-12,7,0,0,12,-7,0));
-        pen(0xe96673,1);g.fill(path(0,-12,0,0,-7,0));g.setTransform(old);
     }
     private void meter(int x,int y,int width,double value,boolean warning) {
         int step=width/20;
@@ -190,21 +154,13 @@ final class PanelCanvas {
             int c=i%5==0?0xe8d9bc:0xf1ecde;
             fill(c,6,111+i*10,3,9);fill(c,657,120+i*10,3,9);
         }
-        Shape clip=g.getClip();g.clipRect(295,3,233,90);
-        if(page==0||page==12) {
-            pen(0xc5a365,.85);line(302,61,348,28,389,50,431,41,478,70,522,29);
-            line(322,77,389,50,417,80,478,70,497,15,522,29);
-            star(389,50,10);star(478,70,5);star(348,28,4);
-            for(int i=0;i<48;i++)fill(0xd0b06e,313+i*43%203,16+i*29%57,1.2,1.2);
-        } else orbit(448,40,.66);
-        g.setClip(clip);mark(48,41,.98);
+        mark(48,41,.98);
         label("N A C    /    "+CODE[page],84,26,210,11,true,GOLD,false);
         fill(0xd5c197,24,80,618,1);fill(FOIL,24,79,43,3);
         fill(0xd5c197,24,558,618,1);fill(0xdabd7d,260,629,66,2);fill(RED,330,628,6,3);fill(0xdabd7d,340,629,66,2);
         if(page==0) {
             g.setPaint(new GradientPaint(24,98,new Color(0xfbfaf6),642,233,new Color(0xf5efdf)));
             g.fillRect(24,96,618,140);pen(LINE,1);g.drawRect(24,96,618,140);
-            g.clipRect(360,97,281,138);orbit(495,166,.85);g.setClip(clip);
             meter(44,204,320,percent/100d,(signals&(1<<24))!=0);
             pen(FOIL,1);line(47,112,55,120,47,128,39,120,47,112);g.fill(path(47,116,51,120,47,124,43,120));
             fill(0xdccfb9,120,309,395,1);
