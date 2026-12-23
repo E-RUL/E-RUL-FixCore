@@ -79,7 +79,7 @@ final class Settings {
     boolean allowsHeld(Ability a) { return (heldOptions & a.bit()) != 0; }
 
     boolean usable(Ability a, boolean holding) {
-        return on(a) && (!holding || allowsHeld(a));
+        return on(a) && (a==Ability.TELEPORT || !holding || allowsHeld(a));
     }
 
     boolean usable(Ability a, EntityPlayer player) {

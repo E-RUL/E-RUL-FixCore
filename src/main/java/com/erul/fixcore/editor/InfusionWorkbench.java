@@ -46,8 +46,7 @@ final class InfusionWorkbench extends WorkbenchScreen {
         .setTextureSize(512, 512).build();
     private static final DrawableResource OUTPUT_SIGIL = new DrawableBuilder(THAUMCRAFT_ART, 40, 6, 32, 34)
         .setTextureSize(512, 512).build();
-    private static final DrawableResource EMPTY_SLOT = new DrawableBuilder("nei:textures/slot.png", 0, 0, 18, 18)
-        .setTextureSize(18, 18).build();
+    private static final DrawableResource EMPTY_SLOT = WorkbenchTextures.SLOT;
     private final InfusionOverrides overrides;
     private final GuiScreen parent;
     private final List<InfusionSlot> slots = new ArrayList<>();

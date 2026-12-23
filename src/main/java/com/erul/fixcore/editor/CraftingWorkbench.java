@@ -31,8 +31,7 @@ final class CraftingWorkbench extends WorkbenchScreen {
     private static final Minecraft MC = Minecraft.func_71410_x();
     private static final DrawableResource FRAME = new DrawableBuilder("nei:textures/gui/recipebg.png",
         5, 5, 174, 164).setSlices(4, 4, 4, 4).build();
-    private static final DrawableResource SLOT = new DrawableBuilder("nei:textures/slot.png",
-        0, 0, 18, 18).setTextureSize(18, 18).build();
+    private static final DrawableResource SLOT = WorkbenchTextures.SLOT;
     private final GuiScreen parent;
     private final CraftingOverrides overrides;
     private final List<Cell> cells = new ArrayList<>();

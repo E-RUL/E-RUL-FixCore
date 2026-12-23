@@ -29,7 +29,10 @@ public final class InfinityCellCompatibility implements IMixinConfigPlugin {
     @Override public void onLoad(String pkg) {}
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String target, String mixin) {
-        if (mixin.endsWith(".MixinSuperAssemblyLine") || mixin.endsWith(".SuperAssemblyPatternSlotAccess")) {
+        if (mixin.endsWith(".SuperAssemblyPatternSlotAccess")) {
+            return Launch.classLoader.getResource("com/tenkeitech/machine/MTESuperCraftingInputME$PatternSlot.class") != null;
+        }
+        if (mixin.endsWith(".MixinSuperAssemblyLine")) {
             return Launch.classLoader.getResource("elinarcurios/machine/MTEHighTierAssemblyLine.class") != null
                 && Launch.classLoader.getResource("com/tenkeitech/machine/MTESuperCraftingInputME$PatternSlot.class") != null
                 && Launch.classLoader.getResource("com/tenkeitech/machine/MTESuperCraftingInputProxy.class") != null;

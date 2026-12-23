@@ -64,8 +64,7 @@ final class RecipeWorkbench extends GuiContainer
     private static final long SEARCH_DELAY_NANOS = 150_000_000L;
     private static final DrawableResource RECIPE_FRAME = new DrawableBuilder("nei:textures/gui/recipebg.png",
         0, 0, 184, 174).setSlices(9, 9, 9, 9).build();
-    private static final DrawableResource NEI_SLOT = new DrawableBuilder("nei:textures/slot.png",
-        0, 0, 18, 18).setTextureSize(18, 18).build();
+    private static final DrawableResource NEI_SLOT = WorkbenchTextures.SLOT;
     private static final DrawableResource NEI_BACKPACK = new DrawableBuilder("nei:textures/gui/inv.png",
         30, 121, 162, 76).build();
 

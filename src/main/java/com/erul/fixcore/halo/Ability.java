@@ -17,7 +17,7 @@ public enum Ability {
     JUMP("跳跃增幅", "提高普通起跳的高度。"),
     STEP("踏步辅助", "向前移动可直接迈上一格。"),
     SWIM("游泳加速", "提高水中移动速度。"),
-    TELEPORT("传送", "瞄准落点，按传送键。仅允许可站立的安全落点。"),
+    TELEPORT("传送", "收环后瞄准方块按独立传送键，最远 128 格。空手和持物均可。"),
     FIELD("力场", "protection", "免疫常规伤害。"),
     SPACE("宇航防护", "启用 GT 太空防护与星系氧气检查。"),
     HAZMAT("防化", "启用 GT 危害防护。宇航防护独立控制。"),
@@ -64,7 +64,7 @@ public enum Ability {
     static final long GT_MASK = mask(GT_TOOLS);
     static final long RIGHT_CLICK = GT_MASK | mask(SINGLE, BUILD, TIME);
     static final long HELD_OPTIONS = RIGHT_CLICK | mask(CHAIN, SILK, FORTUNE, FAST, GUARD,
-        TELEPORT, HARVEST, BEDROCK, SHEARS, HOE);
+        HARVEST, BEDROCK, SHEARS, HOE);
     public final String label;
     public final String icon;
     public final String detail;

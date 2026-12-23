@@ -72,6 +72,11 @@ final class Interactions {
                 HaloBuilding.placeInAir(p);
             return;
         }
+        if (input.action==Halo.SPECIAL && input.flags==2) {
+            String error=s.on(TELEPORT) && s.permits(TELEPORT)?HaloTeleport.jump(p):"未开启传送或服主已禁用";
+            if (!error.isEmpty()) notice(p,error);
+            return;
+        }
         MovingObjectPosition hit=HaloRayTrace.block(p);
         if (hit==null || !"BLOCK".equals(((Enum<?>)hit.field_72313_a).name()) ||
             hit.field_72311_b!=x || hit.field_72312_c!=y || hit.field_72309_d!=z ||
@@ -80,10 +85,6 @@ final class Interactions {
         if (side<0 || side>=6 || !p.func_82247_a(x,y,z,side,null)) return;
         if (input.action==Halo.SPECIAL) {
             if (input.flags==1 && s.usable(BEDROCK,p) && !s.on(GUARD)) HaloMining.breakBedrock(p,x,y,z);
-            if (input.flags==2 && s.usable(TELEPORT,p) && w.func_147437_c(x,y+1,z) && w.func_147437_c(x,y+2,z)
-                    && w.func_147439_a(x,y,z).func_149688_o().func_76220_a()) {
-                p.func_70634_a(x+.5,y+1,z+.5);
-            }
             return;
         }
         boolean sneak=(input.flags&1)!=0;

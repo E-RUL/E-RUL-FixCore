@@ -57,6 +57,20 @@ if ($core) {
     Write-Host "[jar ] E-RUL-FixCore  MISSING  (run tools\install.ps1 -Branch $Branch)" -ForegroundColor Yellow
 }
 
+# B 2.9.3 uses the original upstream mods and FixCore runtime compatibility.
+if (-not $handoff) {
+    $handoff = Get-Content -Raw -LiteralPath (Join-Path $root '..\接续\HANDOFF.json') -Encoding UTF8 | ConvertFrom-Json
+}
+if ($Instance -eq $handoff.instances.B.path -and $handoff.instances.B.gameVersion -eq '2.9.3') {
+    $active = @(Get-ChildItem -LiteralPath $mods -File -Filter 'E-RUL-FixCore-*.jar')
+    if ($active.Count -ne 1 -or $core.Name -ne $handoff.instances.B.fixcore -or $h -ne $handoff.instances.B.fixcoreSha256) { throw 'Development core mismatch' }
+    foreach ($entry in $handoff.instances.B.verifyFiles.PSObject.Properties) {
+        $file = Join-Path $Instance $entry.Name
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $entry.Value) { throw "Changed file: $file" }
+        Write-Host ("[verified] " + $entry.Name)
+    }
+    return
+}
 # 2) Log4j and MessTech patches
 $localLog4j = Join-Path $Instance 'libraries\log4j-core-2.0-beta9-fixed.jar'
 $log4j = Get-Item -LiteralPath $localLog4j -ErrorAction SilentlyContinue

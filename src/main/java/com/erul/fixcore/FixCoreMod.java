@@ -57,6 +57,8 @@ public class FixCoreMod {
 
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
+        if (event.getSide().isClient()) com.erul.fixcore.item.CoreTooltips.register();
+        if (Loader.isModLoaded("gregtech") && event.getSide().isClient()) com.erul.fixcore.nac.DispatchNei.init();
         Halo.register(configDirectory);
         recipeChannel = NetworkRegistry.INSTANCE.newEventDrivenChannel(RECIPE_CHANNEL);
         if (hasWorkbench()) {
@@ -87,6 +89,7 @@ public class FixCoreMod {
 
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
+        if (Loader.isModLoaded("Botania")) com.erul.fixcore.mana.ManaNetwork.reset();
         Halo.stop();
         if (hasWorkbench()) callEditor("unloadRecipes", new Class<?>[0]);
         recipeFingerprint = null;
@@ -94,6 +97,13 @@ public class FixCoreMod {
             dedicatedRecipes.unload();
             dedicatedRecipes = null;
         }
+    }
+
+    @Mod.EventHandler
+    public void loadNac(cpw.mods.fml.common.event.FMLLoadCompleteEvent event) {
+        if (!Loader.isModLoaded("gregtech")) return;
+        com.erul.fixcore.nac.DispatchTile.loadPlans();
+        if (event.getSide().isClient()) com.erul.fixcore.nac.DispatchNei.publish();
     }
 
     @NetworkCheckHandler
@@ -128,6 +138,8 @@ public class FixCoreMod {
         configDirectory = event.getModConfigurationDirectory();
         FixRegistry.report(LOG);
         TestItem.register();
+        if (Loader.isModLoaded("gregtech")) com.erul.fixcore.nac.NacModule.register();
+        if (Loader.isModLoaded("Botania")) com.erul.fixcore.mana.ManaNetwork.register();
         if (Loader.isModLoaded("appliedenergistics2")) {
             CreativeCraftingModule.register();
         }

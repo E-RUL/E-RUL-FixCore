@@ -1,4 +1,4 @@
-﻿# E-RUL FixCore - offline build, defaulting to the current GTNH 2.9.2 compile dependencies.
+﻿# E-RUL FixCore - offline build, defaulting to the current GTNH 2.9.3 compile dependencies.
 param(
     [ValidateSet('B')][string]$Branch = 'B',
     [string]$Instance,

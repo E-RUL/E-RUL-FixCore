@@ -5,6 +5,9 @@
   "package": "com.erul.fixcore.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
+    "MixinMessTechPotionIds",
+    "MixinTenkeiUploadTargets",
+    "MixinManaFlowerPriority",
     "MixinHaloMachineEnergy",
     "MixinHaloMultiEnergy",
     "MixinHaloResearch",
@@ -28,6 +31,12 @@
     "MixinCreativeCraftingStorage",
     "MixinElinarMachineIdMigration",
     "SuperAssemblyPatternSlotAccess",
+    "MixinNacOrderFluids",
+    "MixinNacHost",
+    "MixinNacBath",
+    "MixinNacBio",
+    "MixinNacCoolant",
+    "MixinNacOptics",
     "MixinSuperAssemblyLine",
     "MixinRecipeInputUpdate",
     "MixinMegaAssemblyLineProjection",
@@ -43,6 +52,7 @@
     "MixinWtctBlockPicker"
   ],
   "client": [
+    "MixinNacGtCasing",
     "MixinBqItemSelectionInput",
     "MixinBqQuestTextOverrides",
     "MixinBqNeiItemSearch",

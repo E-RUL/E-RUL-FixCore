@@ -5,7 +5,7 @@ import com.Nxer.TwistSpaceTechnology.common.recipeMap.metadata.IndustrialMagicMa
 import com.Nxer.TwistSpaceTechnology.recipe.machineRecipe.expanded.IndustrialMagicMatrixRecipePool;
 import com.Nxer.TwistSpaceTechnology.system.Thaumcraft.TCRecipeTools;
 import com.newmaa.othtech.common.recipemap.Recipemaps;
-import com.newmaa.othtech.recipe.AbstractSanctumRecipes;
+import com.newmaa.othtech.recipe.RecipesAbstractSanctum;
 import cpw.mods.fml.common.Loader;
 import gregtech.api.interfaces.IRecipeMap;
 import gregtech.api.recipe.RecipeMap;
@@ -173,7 +173,7 @@ public final class InfusionProjections {
         @SuppressWarnings("unchecked")
         private static List<GTRecipe> dynamicRows() {
             try {
-                java.lang.reflect.Field field = AbstractSanctumRecipes.class
+                java.lang.reflect.Field field = RecipesAbstractSanctum.class
                     .getDeclaredField("DYNAMIC_INFUSION_RUNTIME_RECIPES");
                 field.setAccessible(true);
                 return (List<GTRecipe>) field.get(null);
@@ -184,9 +184,9 @@ public final class InfusionProjections {
 
         static void add(InfusionRecipe recipe) {
             try {
-                Method method = AbstractSanctumRecipes.class.getDeclaredMethod("addInfusionRecipe", InfusionRecipe.class);
+                Method method = RecipesAbstractSanctum.class.getDeclaredMethod("addInfusionRecipe", InfusionRecipe.class);
                 method.setAccessible(true);
-                method.invoke(new AbstractSanctumRecipes(), recipe);
+                method.invoke(new RecipesAbstractSanctum(), recipe);
             } catch (ReflectiveOperationException failure) {
                 throw new IllegalStateException("无法同步抽象圣所的注魔配方", failure);
             }
@@ -200,7 +200,7 @@ public final class InfusionProjections {
         static void restore(List<GTRecipe> rows) {
             Rows.restore(Recipemaps.ABSTRACT_SANCTUM_CRAFT, rows);
             for (GTRecipe row : rows) {
-                if (row.getMetadata(AbstractSanctumRecipes.DYNAMIC_INFUSION_OUTPUT) != null) dynamic.add(row);
+                if (row.getMetadata(RecipesAbstractSanctum.DYNAMIC_INFUSION_OUTPUT) != null) dynamic.add(row);
             }
         }
     }

@@ -33,6 +33,7 @@ public class FixCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
         names.add("MixinHaloHandHarvest");
         names.add("MixinHaloVirtualHand");
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side().isClient()) {
+            names.add("MixinNacCasingIcon");
             names.add("MixinHaloVertical");
             names.add("MixinHaloBlockReach");
         }
@@ -44,7 +45,8 @@ public class FixCorePlugin implements IFMLLoadingPlugin, IEarlyMixinLoader {
 
     @Override
     public String[] getASMTransformerClass() {
-        return new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer", "com.erul.fixcore.HaloTransformer" };
+        return new String[] { "com.erul.fixcore.TenkeiEyeOfHarmonyTransformer",
+            "com.erul.fixcore.PatternEncodingTransformer", "com.erul.fixcore.HaloTransformer" };
     }
 
     @Override

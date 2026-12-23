@@ -20,7 +20,7 @@ public final class AssemblyLineProjection<T> {
         MEGA_MAP, "com.Nxer.TwistSpaceTechnology.recipe.machineRecipe.expanded.AssemblyLineWithoutResearchRecipePool",
         "loadRecipes");
     public static final AssemblyLineProjection<GTRecipe> DEEP_SEIKO = new AssemblyLineProjection<>(
-        DEEP_SEIKO_MAP, "com.newmaa.othtech.common.recipemap.DeepSeikoALRecipeLoader", "load");
+        DEEP_SEIKO_MAP, "com.newmaa.othtech.recipe.RecipesDeepSeiko", "loadAssemblyLineRecipes");
 
     private final String mapName;
     private final String loaderClass;

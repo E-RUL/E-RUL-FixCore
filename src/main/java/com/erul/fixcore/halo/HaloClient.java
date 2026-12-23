@@ -342,10 +342,10 @@ public final class HaloClient {
         }
         if (!open) {
             if (Keyboard.isRepeatEvent() || code==0) return;
+            if (code==teleport.func_151463_i()) { requestTeleport(); return; }
             MovingObjectPosition hit=mc.field_71476_x;
             if (!block(hit)) return;
             if (code==bedrock.func_151463_i() && settings().usable(BEDROCK,player)) sendHit(Halo.SPECIAL,hit,1);
-            if (code==teleport.func_151463_i() && settings().usable(TELEPORT,player)) sendHit(Halo.SPECIAL,hit,2);
             return;
         }
         if (page!=NUMBER) return;
@@ -371,6 +371,14 @@ public final class HaloClient {
         }
     }
 
+    private void requestTeleport() {
+        if (!settings().on(TELEPORT)) {
+            player.func_145747_a(new net.minecraft.util.ChatComponentText("§e全息环 §f"+
+                (settings().permits(TELEPORT)?"请先打开移动面板的传送开关":"服主已禁用传送")));
+            return;
+        }
+        send(Halo.SPECIAL,0,0,0,0,2);
+    }
     private static boolean block(MovingObjectPosition hit) {
         return hit!=null && "BLOCK".equals(((Enum<?>)hit.field_72313_a).name());
     }
@@ -394,6 +402,11 @@ public final class HaloClient {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public void mouse(MouseEvent e) {
         if (session==null || player!=mc.field_71439_g || mc.field_71462_r!=null) return;
+        if (!open && e.button>=0 && e.buttonstate && e.button-100==teleport.func_151463_i()) {
+            requestTeleport();
+            e.setCanceled(true);
+            return;
+        }
         if (e.button==1 && !e.buttonstate) useHeld=false;
         if (!open && e.dwheel!=0 && settings().on(TIME)
                 && (Keyboard.isKeyDown(Keyboard.KEY_LSHIFT)||Keyboard.isKeyDown(Keyboard.KEY_RSHIFT))) {
@@ -503,6 +516,8 @@ public final class HaloClient {
                 boolean state=!cfg.on(c.ability);
                 cfg.set(c.ability,state);
                 String text=c.ability.label+(state?"已开启":"已关闭");
+                if (state && c.ability==TELEPORT)
+                    text+=teleport.func_151463_i()==0?" · 请在控制设置绑定「传送至目标上方」":" · 收环后按传送键，持物也可用";
                 if (state && c.ability==CATALYST && HaloRecipes.markerItem()==null)
                     text+=" · 未找到超级样板总成的催化剂标记，按原配方处理";
                 if (state && (c.ability==STORE || c.ability==SUPPLY) && !cfg.aeBound)

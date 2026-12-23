@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import thaumcraft.api.crafting.InfusionRecipe;
 
-@Mixin(targets = "com.newmaa.othtech.recipe.AbstractSanctumRecipes", remap = false)
+@Mixin(targets = "com.newmaa.othtech.recipe.RecipesAbstractSanctum", remap = false)
 abstract class MixinInfusionSanctumProjection {
     @WrapMethod(method = "addInfusionRecipe")
     private void erul$track(InfusionRecipe source, Operation<Void> convert) {
